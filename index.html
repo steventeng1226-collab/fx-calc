@@ -364,7 +364,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.4.4';
+const VERSION = 'v1.4.5';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -687,9 +687,9 @@ addEventListener('resize', ()=>drawChart());
 const PNJ_URL='https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00';
 function vnd(v){ return Math.round(v).toLocaleString('en-US'); }
 const MAIN_B=['PNJ','DOJI','寶信明珠','Phú Quý','SJC'];
-const DEFAULT_GAS='https://script.google.com/macros/s/AKfycbzV7IoB_mvdQG8uMabykdxtq8xsGWPaRR5CZUPTzcwh46_a0hivH2VPockSC48lpmjL3w/exec';
+const DEFAULT_GAS='https://script.google.com/macros/s/AKfycbzFQ5wK7L4ypPukUyDBYarRjT7Vy02OMa7aGYKym0M9L2eJJPp7n67YbWOktvC19gc6/exec';
 const cleanGas=u=>(u||'').replace(/\s+/g,'').replace(/\/exec\/+$/,'/exec').replace(/\\+$/,'');
-if(S.gasVer!==5){ S.gas=DEFAULT_GAS; } S.gasVer=5; save();   // v1.4.4：改用 12/7 新部署   // v1.4.2：網址是大寫 I（像素確認），保留使用者自己貼的網址
+if(S.gasVer!==6){ S.gas=DEFAULT_GAS; } S.gasVer=6; save();   // v1.4.5：改用新試算表專案   // v1.4.2：網址是大寫 I（像素確認），保留使用者自己貼的網址
 const gasUrl=(q)=>(S.gas=cleanGas(S.gas)||DEFAULT_GAS)+(q?(S.gas.includes('?')?'&':'?')+q:'');
 const ld=k=>{ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } };
 function twRate(){ return R && R.rates.TWD && R.rates.VND ? R.rates.TWD/R.rates.VND : NaN; }
