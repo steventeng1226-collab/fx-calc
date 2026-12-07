@@ -357,7 +357,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.3.4';
+const VERSION = 'v1.3.5';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -401,7 +401,7 @@ async function loadRates(manual){
         if(!R) R={date:'',fetched:Date.now(),rates:{USD:1}};
         Object.assign(R.rates, j.rates); R.fetched=Date.now();
         const ts=Object.values(j.time||{}).filter(Boolean); R.live = ts.length ? Math.max(...ts)*1000 : Date.now();
-        R.liveMiss = j.errors||[];
+        R.liveMiss = j.errors||[]; R.bank = j.bank||null;
       }
     }catch(e){ if(R) R.live=null; }
   } else if(R) R.live=null;
@@ -498,7 +498,11 @@ function renderConv(){
   const cmp=S.custom.map(c=>{ const m=R&&R.rates[c.from]&&R.rates[c.to]?R.rates[c.to]/R.rates[c.from]:NaN; if(!isFinite(m)) return '';
     const d=(c.rate/m-1)*100;
     return `<div class="bk">🏦 1 ${c.from} = <b>${fmt(c.rate,c.to)}</b> ${c.to}　市場 ${fmt(m,c.to)}　<span style="color:${d>=0?'var(--up)':'var(--down)'}">${d>=0?'+':''}${d.toFixed(2)}%</span>${c.on?'':'（未套用）'}</div>`; }).join('');
-  if(cmp) $('#rows').insertAdjacentHTML('beforeend', `<div class="bkw"><div class="bkt">我的銀行價 vs 市場價</div>${cmp}</div>`);
+  const vb=R&&R.bank&&R.bank.VND; let vcb='';
+  if(vb){ const d=(vb.buyTransfer/vb.mid-1)*100;
+    vcb=`<div class="bk">🏦 Vietcombank 牌告　買入 <b>${fmt(vb.buyTransfer,'VND')}</b>　賣出 <b>${fmt(vb.sell,'VND')}</b></div>
+      <div class="bk" style="font-size:12px;color:var(--sub)">現金買入 ${fmt(vb.buyCash,'VND')}・中間價 ${fmt(vb.mid,'VND')}（App 用此價）・你賣美元約拿買入價，比中間價 <span style="color:var(--down)">${d.toFixed(2)}%</span></div>`; }
+  if(cmp||vcb) $('#rows').insertAdjacentHTML('beforeend', `<div class="bkw"><div class="bkt">銀行價 vs 市場價（1 USD → VND）</div>${vcb}${cmp}</div>`);
 }
 let pressT, pressed=false;
 $('#rows').addEventListener('pointerdown', e=>{
