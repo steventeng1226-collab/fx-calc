@@ -364,7 +364,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.4.5';
+const VERSION = 'v1.4.6';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -816,21 +816,29 @@ $('#sGasSave').onclick=()=>{ saveGas(); $('#sGasMsg').textContent='已儲存：�
 $('#sGasTest').onclick=async()=>{
   saveGas(); const m=$('#sGasMsg');
   if(!S.gas){ m.textContent='請先貼上網址'; return; }
-  m.textContent='測試中…';
-  const t0=Date.now();
-  try{
-    const r=await fetch(gasUrl('c=VND,TWD'),{cache:'no-store'});
-    const txt=await r.text(), sec=((Date.now()-t0)/1000).toFixed(1);
-    let msg=`HTTP ${r.status}・${sec} 秒\n`;
-    try{ const j=JSON.parse(txt);
-      const f=j.fx||{};
-      msg += f.rates&&f.rates.VND ? `✅ 成功：1 USD = ${Math.round(f.rates.VND).toLocaleString('en-US')} VND、${f.rates.TWD} TWD（Apps Script ${j.ver}）`
-           : j.fxErr ? '⚠️ 匯率程式錯誤：'+j.fxErr
-           : j.items ? `⚠️ 金戒指正常，但沒有匯率：Apps Script 是 ${j.ver||'舊版'}，請部署 v1.4.3` : '⚠️ '+txt.slice(0,200);
-    }catch(e){ msg += '⚠️ 不是 JSON：'+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,200); }
-    m.textContent=msg;
-    if(txt.includes('"rates"')) loadRates(true);
-  }catch(e){ m.textContent=`❌ 連線失敗（${((Date.now()-t0)/1000).toFixed(1)} 秒）：${e.message||e}`; }
+  const lines=[`App ${VERSION}・網路 ${navigator.onLine?'在線':'離線'}・網址結尾 …${S.gas.slice(-14)}`];
+  m.textContent=lines.join('\n')+'\n測試中…';
+  const tries=[['① 金戒指（無參數）',''],['② 貴金屬 action=metals','action=metals'],['③ 匯率 c=VND,TWD','c=VND,TWD']];
+  let okFx=false;
+  for(const [name,q] of tries){
+    const t0=Date.now(), sec=()=>((Date.now()-t0)/1000).toFixed(1)+'秒';
+    let line=name+'：';
+    try{
+      const r=await fetch(gasUrl(q),{cache:'no-store'});
+      const txt=await r.text();
+      try{ const j=JSON.parse(txt);
+        if(q.startsWith('c=')){ const f=j.fx||{}; okFx=!!(f.rates&&f.rates.VND);
+          line += okFx ? `✅ ${sec()}・1 USD=${Math.round(f.rates.VND).toLocaleString('en-US')} VND（GAS ${j.ver}）` : `⚠️ ${sec()}・有回應但沒匯率（GAS ${j.ver||'舊版'}${j.fxErr?'・'+j.fxErr:''}）`; }
+        else line += `✅ ${sec()}・HTTP ${r.status}（GAS ${j.ver||'舊版'}）`;
+      }catch(e){ line += `⚠️ ${sec()}・不是 JSON：`+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,80); }
+    }catch(e){
+      line += `❌ ${sec()}・${e.message||e}`;
+      try{ const r2=await fetch(gasUrl(q),{redirect:'manual',cache:'no-store'}); line += `｜不跟轉址：${r2.type} ${r2.status}`; }
+      catch(e2){ line += `｜不跟轉址也失敗：${e2.message||e2}`; }
+    }
+    lines.push(line); m.textContent=lines.join('\n');
+  }
+  if(okFx) loadRates(true);
 };
 
 // ---------- calculator ----------
