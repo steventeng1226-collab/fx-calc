@@ -121,7 +121,7 @@ canvas{width:100%;height:280px;display:block;touch-action:none}
 .set{display:flex;justify-content:space-between;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:19px}
 .set:first-of-type{border-top:0}
 .set select{width:auto}
-.muted{color:var(--sub);font-size:15px;line-height:1.5}
+.muted{color:var(--sub);font-size:15px;line-height:1.5;white-space:pre-line}
 .modal{position:fixed;inset:0;background:#000b;display:none;z-index:50;align-items:flex-end}
 .modal.on{display:flex}
 .sheet{background:var(--panel);width:100%;max-height:85dvh;border-radius:18px 18px 0 0;display:flex;flex-direction:column}
@@ -321,6 +321,8 @@ canvas{height:230px}
       <div class="card">
         <h3>金價來源（Google Apps Script 網址）</h3>
         <input id="sGas" placeholder="https://script.google.com/macros/s/.../exec">
+        <div class="fl" style="margin-top:8px"><button class="btn" id="sGasSave">儲存</button><button class="btn sec" id="sGasTest">測試連線</button></div>
+        <div class="muted" id="sGasMsg" style="word-break:break-all;font-size:13px"></div>
         <div class="muted" style="margin-top:6px">沒填時只能查 PNJ（若 PNJ 擋住則查不到）。</div>
       </div>
       <div class="card">
@@ -357,7 +359,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.3.6';
+const VERSION = 'v1.3.7';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -797,7 +799,26 @@ document.querySelectorAll('#gSeg [data-g]').forEach(b=>b.onclick=()=>{
   if(gMode==='metal'){ renderMetals(); const M=ld('fx_metals'); if(!M||Date.now()-M.fetched>1800e3) loadMetals(); }
 });
 $('#gRefresh').onclick=()=>gMode==='ring'?loadGold():loadMetals();
-$('#sGas').onchange=()=>{ S.gas=$('#sGas').value.trim(); save(); toast('已儲存'); };
+function saveGas(){ S.gas=$('#sGas').value.trim(); save(); toast('已儲存'); }
+$('#sGas').onchange=saveGas;
+$('#sGasSave').onclick=()=>{ saveGas(); $('#sGasMsg').textContent='已儲存：…'+S.gas.slice(-24); };
+$('#sGasTest').onclick=async()=>{
+  saveGas(); const m=$('#sGasMsg');
+  if(!S.gas){ m.textContent='請先貼上網址'; return; }
+  m.textContent='測試中…';
+  const t0=Date.now();
+  try{
+    const r=await fetch(gasUrl('action=fx&c=VND,TWD'),{cache:'no-store'});
+    const txt=await r.text(), sec=((Date.now()-t0)/1000).toFixed(1);
+    let msg=`HTTP ${r.status}・${sec} 秒\n`;
+    try{ const j=JSON.parse(txt);
+      msg += j.rates ? `✅ 成功：1 USD = ${Math.round(j.rates.VND||0).toLocaleString('en-US')} VND、${j.rates.TWD} TWD（Apps Script ${j.ver||'舊版'}）`
+           : j.items ? '⚠️ 回傳金戒指資料：這個網址跑的是舊程式，需部署新版本' : '⚠️ '+txt.slice(0,200);
+    }catch(e){ msg += '⚠️ 不是 JSON：'+txt.replace(/<[^>]+>/g,' ').replace(/\s+/g,' ').slice(0,200); }
+    m.textContent=msg;
+    if(txt.includes('"rates"')) loadRates(true);
+  }catch(e){ m.textContent=`❌ 連線失敗（${((Date.now()-t0)/1000).toFixed(1)} 秒）：${e.message||e}`; }
+};
 
 // ---------- calculator ----------
 function calcEval(src){
