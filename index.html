@@ -357,7 +357,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.3.5';
+const VERSION = 'v1.3.6';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -397,15 +397,17 @@ async function loadRates(manual){
   if(S.gas){
     try{
       const j=await getJSON(gasUrl('action=fx&c='+CODES.filter(c=>c!=='USD').join(',')));
-      if(j.rates && Object.keys(j.rates).length){
+      if(!(j.rates && Object.keys(j.rates).length)){
+        if(R) R.liveErr = j.items ? 'Apps Script 回傳金戒指資料：網址不是最新部署' : (j.error ? 'Apps Script 錯誤：'+j.error : '沒有匯率資料');
+      } else {
         if(!R) R={date:'',fetched:Date.now(),rates:{USD:1}};
         Object.assign(R.rates, j.rates); R.fetched=Date.now();
         const ts=Object.values(j.time||{}).filter(Boolean); R.live = ts.length ? Math.max(...ts)*1000 : Date.now();
-        R.liveMiss = j.errors||[]; R.bank = j.bank||null;
+        R.liveMiss = j.errors||[]; R.bank = j.bank||null; R.liveErr = '';
       }
-    }catch(e){ if(R) R.live=null; }
-  } else if(R) R.live=null;
-  if(R){ localStorage.setItem('fx_rates', JSON.stringify(R)); if(manual) toast(R.live?'已更新（即時）✓':'已更新（每日匯率）✓'); }
+    }catch(e){ if(R){ R.live=null; R.liveErr='連線失敗：'+(e.message||e); } }
+  } else if(R){ R.live=null; R.liveErr='未設定 Apps Script 網址'; }
+  if(R){ if(R.liveErr) R.live=null; localStorage.setItem('fx_rates', JSON.stringify(R)); if(manual) toast(R.live?'已更新（即時）✓':'即時匯率失敗：'+R.liveErr); }
   else if(manual) toast('無法連線，使用上次匯率');
   showUpd(); renderConv(); renderChartNow(); renderMyRef();
 }
@@ -414,7 +416,7 @@ function showUpd(){
   const f = new Date(R.fetched);
   const hm = f.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
   const fmtT=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-  $('#upd').innerHTML = R.live ? `即時報價 ${fmtT(R.live)}<br>更新 ${hm}` : `每日匯率 ${R.date}<br>更新 ${hm}`;
+  $('#upd').innerHTML = R.live ? `即時報價 ${fmtT(R.live)}<br>更新 ${hm}` : `每日匯率 ${R.date}<br>更新 ${hm}`+(R.liveErr?`<br><span style="color:#f87171">${R.liveErr}</span>`:'');
 }
 function customOf(a,b){
   for(const c of S.custom){ if(!c.on) continue;
