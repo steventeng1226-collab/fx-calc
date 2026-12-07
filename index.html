@@ -364,7 +364,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.3.9';
+const VERSION = 'v1.4.0';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -684,7 +684,10 @@ addEventListener('resize', ()=>drawChart());
 const PNJ_URL='https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00';
 function vnd(v){ return Math.round(v).toLocaleString('en-US'); }
 const MAIN_B=['PNJ','DOJI','寶信明珠','Phú Quý','SJC'];
-const gasUrl=(q)=>(S.gas=(S.gas||'').replace(/\s+/g,''))+(q?(S.gas.includes('?')?'&':'?')+q:'');
+const DEFAULT_GAS='https://script.google.com/macros/s/AKfycbxkmq0PK1os0v8qNrcNJqePkIjmuceVvI2PZyCG56SJMNGsvMiuuanTFoorDNAe_JFCCw/exec';
+const cleanGas=u=>(u||'').replace(/\s+/g,'').replace(/\/exec\/+$/,'/exec').replace(/\\+$/,'');
+if(S.gasVer!==2){ S.gas=DEFAULT_GAS; S.gasVer=2; save(); }   // v1.4.0：網址寫進程式
+const gasUrl=(q)=>(S.gas=cleanGas(S.gas)||DEFAULT_GAS)+(q?(S.gas.includes('?')?'&':'?')+q:'');
 const ld=k=>{ try{ return JSON.parse(localStorage.getItem(k)||'null'); }catch(e){ return null; } };
 function twRate(){ return R && R.rates.TWD && R.rates.VND ? R.rates.TWD/R.rates.VND : NaN; }
 function ringAvg(items){ const m=(items||[]).filter(x=>MAIN_B.includes(x.brand)&&x.buy&&x.sell); return m.length? m.reduce((a,x)=>a+(x.buy+x.sell)/2,0)/m.length : NaN; }
@@ -804,7 +807,7 @@ document.querySelectorAll('#gSeg [data-g]').forEach(b=>b.onclick=()=>{
   if(gMode==='metal'){ renderMetals(); const M=ld('fx_metals'); if(!M||Date.now()-M.fetched>1800e3) loadMetals(); }
 });
 $('#gRefresh').onclick=()=>gMode==='ring'?loadGold():loadMetals();
-function saveGas(){ const v=$('#sGas').value.replace(/\s+/g,''); $('#sGas').value=v; S.gas=v; save(); toast('已儲存'); }
+function saveGas(){ const v=cleanGas($('#sGas').value)||DEFAULT_GAS; $('#sGas').value=v; S.gas=v; save(); toast('已儲存'); }
 $('#sGas').onchange=saveGas;
 $('#sGasSave').onclick=()=>{ saveGas(); $('#sGasMsg').textContent='已儲存：…'+S.gas.slice(-24); };
 $('#sGasTest').onclick=async()=>{
