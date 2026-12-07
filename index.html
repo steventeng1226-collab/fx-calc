@@ -156,6 +156,9 @@ canvas.mc{width:100%;height:110px;display:block;touch-action:none}
 .bkw{background:var(--row);border-radius:12px;padding:8px 12px;margin:6px 0}
 .bkt{font-size:12px;color:var(--sub);margin-bottom:2px}
 .bk{font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums}
+/* v1.3.8 下拉更新 */
+#ptr{position:fixed;left:50%;top:0;transform:translate(-50%,-60px);background:var(--act);color:#fff;font-size:15px;font-weight:700;padding:8px 18px;border-radius:0 0 14px 14px;z-index:60;transition:transform .15s;pointer-events:none}
+#newVer{display:none;position:fixed;left:10px;right:10px;top:8px;background:#16a34a;color:#fff;font-size:16px;font-weight:700;text-align:center;padding:12px;border-radius:12px;z-index:61}
 /* v1.2.1 精簡版面 */
 .seg button[data-m]{font-size:15px}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -356,10 +359,12 @@ canvas{height:230px}
   <h3>計算歷史 <span><button class="del" id="histClr" style="width:auto;padding:0 12px">清除</button> <button class="iconbtn" id="histClose">✕</button></span></h3>
   <div class="list" id="histList"></div>
 </div></div>
+<div id="ptr">↓ 下拉更新</div>
+<div id="newVer"></div>
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.3.7';
+const VERSION = 'v1.3.8';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -964,7 +969,60 @@ showUpd(); renderConv();
 const STALE=()=>S.gas?900e3:3600e3;
 if(!R || Date.now()-R.fetched > STALE()) loadRates(false);
 document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && R && Date.now()-R.fetched > STALE()) loadRates(false); });
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+let swReg=null;
+if('serviceWorker' in navigator){ navigator.serviceWorker.register('sw.js').then(r=>swReg=r).catch(()=>{}); }
+
+// ---------- 版本檢查 ＋ 下拉更新 ----------
+async function remoteVersion(){
+  try{ const t=await (await fetch('index.html?v='+Date.now(),{cache:'no-store'})).text(); const m=t.match(/const VERSION = '([^']+)'/); return m?m[1]:null; }catch(e){ return null; }
+}
+async function applyUpdate(){
+  $('#newVer').textContent='更新中…';
+  try{ if(swReg) await swReg.update(); }catch(e){}
+  try{ const ks=await caches.keys(); await Promise.all(ks.map(k=>caches.delete(k))); }catch(e){}
+  location.reload();
+}
+async function checkVersion(){
+  const v=await remoteVersion();
+  if(v && v!==VERSION){ const b=$('#newVer'); b.textContent=`有新版本 ${v}（目前 ${VERSION}），點此更新`; b.style.display='block'; b.onclick=applyUpdate; return v; }
+  return null;
+}
+setTimeout(checkVersion, 2500);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden) checkVersion(); });
+
+async function pullRefresh(){
+  const p=$('#ptr'); p.textContent='更新中…'; p.style.transform='translate(-50%,0)';
+  const v=await remoteVersion();
+  if(v && v!==VERSION){ p.textContent=`更新到 ${v}…`; return applyUpdate(); }
+  const view=document.querySelector('.view.on').id;
+  const jobs=[loadRates(false)];
+  if(view==='v-gold') jobs.push(gMode==='ring'?loadGold():loadMetals());
+  if(view==='v-chart') jobs.push(loadChart());
+  await Promise.allSettled(jobs);
+  p.textContent=`已是最新 ${VERSION} ✓`;
+  setTimeout(()=>{ p.style.transform='translate(-50%,-60px)'; },900);
+}
+(function(){
+  let y0=null, dy=0, sc=null;
+  const SKIP='#keypad,.kp4,canvas,input,select,.modal';
+  document.addEventListener('touchstart',e=>{
+    if(e.touches.length!==1 || e.target.closest(SKIP)){ y0=null; return; }
+    sc=e.target.closest('#rows,.pad,.disp,.sheet .list');
+    if(sc && sc.scrollTop>0){ y0=null; return; }
+    y0=e.touches[0].clientY; dy=0;
+  },{passive:true});
+  document.addEventListener('touchmove',e=>{
+    if(y0==null) return;
+    dy=e.touches[0].clientY-y0;
+    if(sc && sc.scrollTop>0){ y0=null; return; }
+    const p=$('#ptr');
+    if(dy>10){ p.textContent = dy>80 ? '↑ 放開更新' : '↓ 下拉更新'; p.style.transform=`translate(-50%,${Math.min(dy,80)-60}px)`; }
+  },{passive:true});
+  document.addEventListener('touchend',()=>{
+    if(y0==null) return; y0=null;
+    if(dy>80) pullRefresh(); else $('#ptr').style.transform='translate(-50%,-60px)';
+  });
+})();
 </script>
 </body>
 </html>
