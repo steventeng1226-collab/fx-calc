@@ -152,6 +152,10 @@ canvas{width:100%;height:280px;display:block;touch-action:none}
 .lg i{display:inline-block;width:10px;height:3px;margin-right:4px;vertical-align:middle}
 .lg b{color:#fff}
 canvas.mc{width:100%;height:110px;display:block;touch-action:none}
+/* v1.3.4 銀行價對照 */
+.bkw{background:var(--row);border-radius:12px;padding:8px 12px;margin:6px 0}
+.bkt{font-size:12px;color:var(--sub);margin-bottom:2px}
+.bk{font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums}
 /* v1.2.1 精簡版面 */
 .seg button[data-m]{font-size:15px}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
@@ -353,7 +357,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.3.3';
+const VERSION = 'v1.3.4';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -388,16 +392,29 @@ async function loadRates(manual){
     let j, date;
     try { j = await fetchDay('latest'); date = j.date; R = {date, fetched:Date.now(), rates:pick(j.usd)}; }
     catch(e){ j = await getJSON('https://open.er-api.com/v6/latest/USD'); R = {date:new Date(j.time_last_update_unix*1000).toISOString().slice(0,10), fetched:Date.now(), rates:pick(j.rates)}; }
-    localStorage.setItem('fx_rates', JSON.stringify(R));
-    if(manual) toast('已更新 ✓');
-  }catch(e){ if(manual) toast('無法連線，使用上次匯率'); }
+  }catch(e){}
+  // 即時匯率（Apps Script → Yahoo），蓋掉每日匯率
+  if(S.gas){
+    try{
+      const j=await getJSON(gasUrl('action=fx&c='+CODES.filter(c=>c!=='USD').join(',')));
+      if(j.rates && Object.keys(j.rates).length){
+        if(!R) R={date:'',fetched:Date.now(),rates:{USD:1}};
+        Object.assign(R.rates, j.rates); R.fetched=Date.now();
+        const ts=Object.values(j.time||{}).filter(Boolean); R.live = ts.length ? Math.max(...ts)*1000 : Date.now();
+        R.liveMiss = j.errors||[];
+      }
+    }catch(e){ if(R) R.live=null; }
+  } else if(R) R.live=null;
+  if(R){ localStorage.setItem('fx_rates', JSON.stringify(R)); if(manual) toast(R.live?'已更新（即時）✓':'已更新（每日匯率）✓'); }
+  else if(manual) toast('無法連線，使用上次匯率');
   showUpd(); renderConv(); renderChartNow(); renderMyRef();
 }
 function showUpd(){
   if(!R){ $('#upd').innerHTML='尚無匯率'; return; }
   const f = new Date(R.fetched);
   const hm = f.toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
-  $('#upd').innerHTML = `匯率日 ${R.date}<br>更新 ${hm}`;
+  const fmtT=t=>new Date(t).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
+  $('#upd').innerHTML = R.live ? `即時報價 ${fmtT(R.live)}<br>更新 ${hm}` : `每日匯率 ${R.date}<br>更新 ${hm}`;
 }
 function customOf(a,b){
   for(const c of S.custom){ if(!c.on) continue;
@@ -478,6 +495,10 @@ function renderConv(){
       <div class="cc"><b>${c}</b><small>${CUR[c][0]}</small></div>
       <div class="val"><div class="n">${main}</div>${sub?`<div class="e">${sub}</div>`:''}</div></div>`;
   }).join('');
+  const cmp=S.custom.map(c=>{ const m=R&&R.rates[c.from]&&R.rates[c.to]?R.rates[c.to]/R.rates[c.from]:NaN; if(!isFinite(m)) return '';
+    const d=(c.rate/m-1)*100;
+    return `<div class="bk">🏦 1 ${c.from} = <b>${fmt(c.rate,c.to)}</b> ${c.to}　市場 ${fmt(m,c.to)}　<span style="color:${d>=0?'var(--up)':'var(--down)'}">${d>=0?'+':''}${d.toFixed(2)}%</span>${c.on?'':'（未套用）'}</div>`; }).join('');
+  if(cmp) $('#rows').insertAdjacentHTML('beforeend', `<div class="bkw"><div class="bkt">我的銀行價 vs 市場價</div>${cmp}</div>`);
 }
 let pressT, pressed=false;
 $('#rows').addEventListener('pointerdown', e=>{
@@ -913,8 +934,9 @@ $('#cFrom').value=S.chart.from; $('#cTo').value=S.chart.to; $('#cAmt').value=S.c
 $('#mFrom').value=S.myFrom; $('#mTo').value=S.myTo;
 showUpd(); renderConv();
 // 超過 1 小時才自動更新
-if(!R || Date.now()-R.fetched > 3600e3) loadRates(false);
-document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && R && Date.now()-R.fetched > 3600e3) loadRates(false); });
+const STALE=()=>S.gas?900e3:3600e3;
+if(!R || Date.now()-R.fetched > STALE()) loadRates(false);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && R && Date.now()-R.fetched > STALE()) loadRates(false); });
 if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
 </body>
