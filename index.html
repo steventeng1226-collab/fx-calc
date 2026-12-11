@@ -364,7 +364,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.4.7';
+const VERSION = 'v1.4.8';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -473,8 +473,10 @@ function evalExpr(s){
   let r=st[0]; for(let i=1;i<st.length;i+=2){ r = st[i]==='+' ? r+st[i+1] : r-st[i+1]; }
   return r;
 }
+let fresh=false;   // v1.4.8：點選貨幣列後，第一個數字直接取代
 function key(k){
   let e = S.expr;
+  if(fresh){ fresh=false; if(/^(\d|00|\.)$/.test(k) || k==='BS') e=''; }
   const last = e.slice(-1), seg = e.split(/[+−×÷]/).pop();
   if(k==='C') e='';
   else if(k==='BS') e=e.slice(0,-1);
@@ -495,7 +497,8 @@ function renderConv(){
     const on = c===S.active;
     let main, sub='';
     if(on){
-      main = (S.expr ? (/[+−×÷]/.test(S.expr)?fmt(amt,c):commas(S.expr)) : '0') + '<span class="cursor"></span>';
+      main = (S.expr ? (/[+−×÷]/.test(S.expr)?fmt(amt,c):commas(S.expr)) : '0');
+      main = (fresh ? `<span style="color:#7b8a99">${main}</span>` : main) + '<span class="cursor"></span>';
       if(hasOp) sub = S.expr;
     } else {
       main = fmt(amt*rate(S.active,c),c);
@@ -528,9 +531,11 @@ $('#rows').addEventListener('pointerdown', e=>{
 $('#rows').addEventListener('click', e=>{
   if(pressed) return;
   const r=e.target.closest('.row'); if(!r) return; const c=r.dataset.c;
-  if(c===S.active) return;
-  const v = evalExpr(S.expr)*rate(S.active,c);
-  S.active=c; S.expr = S.expr ? (NODEC.includes(c)?String(Math.round(v)):plain(v)) : ''; save(); renderConv();
+  if(c!==S.active){
+    const v = evalExpr(S.expr)*rate(S.active,c);
+    S.active=c; S.expr = S.expr ? (NODEC.includes(c)?String(Math.round(v)):plain(v)) : '';
+  }
+  fresh = !!S.expr; save(); renderConv();
 });
 $('#keypad').addEventListener('click', e=>{ const b=e.target.closest('button'); if(b){ navigator.vibrate?.(8); key(b.dataset.k);} });
 
@@ -818,7 +823,7 @@ $('#sGasTest').onclick=async()=>{
   if(!S.gas){ m.textContent='請先貼上網址'; return; }
   const lines=[`App ${VERSION}・網路 ${navigator.onLine?'在線':'離線'}・網址結尾 …${S.gas.slice(-14)}`];
   m.textContent=lines.join('\n')+'\n測試中…';
-  const tries=[['① 金戒指（無參數）',''],['② 貴金屬 action=metals','action=metals'],['③ 匯率 action=rate','action=rate&list=VND.TWD'],['④ 對照 c=VND','c=VND'],['⑤ 對照 x=VND,TWD','x=VND,TWD']];
+  const tries=[['① 金戒指（無參數）',''],['② 貴金屬 action=metals','action=metals'],['③ 匯率 action=rate','action=rate&list=VND.TWD']];
   let okFx=false;
   for(const [name,q] of tries){
     const t0=Date.now(), sec=()=>((Date.now()-t0)/1000).toFixed(1)+'秒';
