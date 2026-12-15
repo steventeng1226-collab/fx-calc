@@ -64,6 +64,14 @@ select,input{background:#0f1a24;color:#fff;border:1px solid var(--line);border-r
 .mm{display:flex;justify-content:space-between;font-size:17px;color:var(--sub);padding:2px 6px 6px}
 .mm b{color:#fff}
 canvas{width:100%;height:280px;display:block;touch-action:none}
+.mc{background:var(--row);border-radius:14px;padding:8px 10px;margin-bottom:8px}
+.mc .mh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.mc .mt{font-size:17px;font-weight:700}
+.mc .mcv{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.mc .mp{font-size:15px;margin-left:6px}
+.mc .mm2{display:flex;justify-content:space-between;font-size:14px;color:var(--sub);margin:2px 0}
+.mc .mm2 b{color:#fff}
+.mc canvas{height:120px}
 #chartMsg{text-align:center;color:var(--sub);font-size:16px;padding:8px}
 
 /* gold */
@@ -234,22 +242,11 @@ canvas{height:230px}
   <!-- 圖表 -->
   <section class="view" id="v-chart">
     <div class="pad">
-      <div class="pair">
-        <select id="cFrom"></select>
-        <button class="iconbtn" id="cSwap">⇄</button>
-        <select id="cTo"></select>
-      </div>
-      <div class="fl" style="margin-top:10px"><span class="lab">金額</span><input id="cAmt" type="number" inputmode="decimal" value="1"></div>
-      <div class="big" id="cNow">—</div>
-      <div class="chg" id="cChg"></div>
       <div class="ranges" id="ranges">
         <button data-d="7">7日</button><button data-d="30">1月</button><button data-d="90">3月</button><button data-d="180">6月</button><button data-d="365">1年</button>
       </div>
-      <div class="chartbox">
-        <div class="mm"><span>最低 <b id="cMin">—</b></span><span>最高 <b id="cMax">—</b></span></div>
-        <canvas id="cv"></canvas>
-        <div id="chartMsg"></div>
-      </div>
+      <div id="miniCharts"></div>
+      <div id="chartMsg"></div>
     </div>
   </section>
 
@@ -364,7 +361,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.4.8';
+const VERSION = 'v1.4.9';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -376,7 +373,7 @@ const CODES = Object.keys(CUR);
 const $ = s => document.querySelector(s);
 
 // ---------- state ----------
-const DEF = {list:['USD','TWD','VND','JPY','CNY'], active:'TWD', expr:'1', prec:'auto', custom:[], chart:{from:'USD',to:'VND',days:30,amt:1}, myFrom:'USD', myTo:'TWD'};
+const DEF = {list:['USD','TWD','VND','JPY','CNY'], active:'TWD', expr:'1', prec:'auto', custom:[], chart:{from:'USD',to:'VND',days:90,amt:1}, myFrom:'USD', myTo:'TWD'};
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('fx_state')||'{}')); } catch(e){ S = {...DEF}; }
 const save = () => { try{ localStorage.setItem('fx_state', JSON.stringify(S)); }catch(e){} };
@@ -576,7 +573,6 @@ $('#sClr').onclick = ()=>{ Object.keys(localStorage).filter(k=>k.startsWith('h:'
 const opts = CODES.map(c=>`<option value="${c}">${CUR[c][1]} ${c} ${CUR[c][0]}</option>`).join('');
 ['#mFrom','#mTo'].forEach(s=>$(s).innerHTML=opts);
 const optsShort = CODES.map(c=>`<option value="${c}">${CUR[c][1]} ${c}</option>`).join('');
-['#cFrom','#cTo'].forEach(s=>$(s).innerHTML=optsShort);
 
 // ---------- my rates ----------
 function renderMyRef(){
@@ -610,30 +606,52 @@ $('#mList').addEventListener('change', e=>{ const i=e.target.dataset.i; if(i==nu
 $('#mList').addEventListener('click', e=>{ const i=e.target.dataset.x; if(i==null) return; S.custom.splice(+i,1); save(); renderMyList(); renderConv(); });
 
 // ---------- chart ----------
-let series=[], loadId=0;
-const cv=$('#cv'), ctx=cv.getContext('2d');
+let chartLoaded=false;
+if(!S.chart.v149){ S.chart.days=90; S.chart.v149=1; }
+const PAIRS=[['USD','VND'],['USD','TWD'],['TWD','VND']];
+let pts={}, cDates=[], loadId=0;
+const mc={}; // key -> {cv, series, hover}
+const fv=(v,b)=> NODEC.includes(b)&&v<1000 ? v.toLocaleString('en',{minimumFractionDigits:1,maximumFractionDigits:1}) : fmt(v,b);
 function ymd(d){ return d.toISOString().slice(0,10); }
-function renderChartNow(){
-  const a=S.chart.from, b=S.chart.to, amt=+S.chart.amt||1;
-  const m = R && R.rates[a] && R.rates[b] ? R.rates[b]/R.rates[a] : NaN;
-  $('#cNow').textContent = `${fmt(amt*m,b)} ${b}`;
+function renderChartNow(){ if(chartLoaded) drawAllCharts(); }
+function buildMini(){
+  const box=$('#miniCharts'); if(box.children.length) return;
+  PAIRS.forEach(([a,b])=>{
+    const k=a+b, el=document.createElement('div'); el.className='mc';
+    el.innerHTML=`<div class="mh"><span class="mt">${a} → ${b}</span><span><span class="mcv" id="v${k}">—</span><span class="mp" id="p${k}"></span></span></div>
+      <div class="mm2"><span>最低 <b id="l${k}">—</b></span><span>最高 <b id="h${k}">—</b></span></div><canvas></canvas>`;
+    box.appendChild(el);
+    const cv=el.querySelector('canvas'); const o=mc[k]={cv,a,b,series:[],hover:-1};
+    const at=e=>{ if(o.series.length<2) return; const r=cv.getBoundingClientRect(); const f=(e.clientX-r.left-6)/(r.width-12); o.hover=Math.max(0,Math.min(o.series.length-1,Math.round(f*(o.series.length-1)))); drawMini(o); };
+    cv.addEventListener('pointerdown', e=>{ cv.setPointerCapture(e.pointerId); at(e); });
+    cv.addEventListener('pointermove', e=>{ if(e.buttons||e.pointerType==='touch') at(e); });
+    cv.addEventListener('pointerup', ()=>{ setTimeout(()=>{o.hover=-1; drawMini(o);},1500); });
+  });
+}
+function drawAllCharts(){
+  buildMini();
+  Object.values(mc).forEach(o=>{
+    const {a,b}=o;
+    o.series = cDates.filter(d=>pts[d]&&pts[d][a]&&pts[d][b]).map(d=>({d, v:pts[d][b]/pts[d][a]}));
+    if(R && R.rates[a] && R.rates[b]){
+      const now=R.rates[b]/R.rates[a];
+      if(!o.series.length || o.series[o.series.length-1].d < R.date) o.series.push({d:R.date, v:now});
+      else o.series[o.series.length-1].v=now;
+      $('#v'+a+b).textContent=fv(now,b);
+    }
+    drawMini(o);
+  });
 }
 async function loadChart(){
-  const id=++loadId, {from:a,to:b,days} = S.chart;
+  const id=++loadId, days=S.chart.days;
   [...$('#ranges').children].forEach(x=>x.classList.toggle('on', +x.dataset.d===days));
-  renderChartNow();
   const step = days<=30?1 : days<=90?2 : days<=180?4 : 7;
   const dates=[]; const t=new Date(); t.setUTCDate(t.getUTCDate()-1);
   for(let i=0;i<days;i+=step){ const d=new Date(t); d.setUTCDate(t.getUTCDate()-i); dates.push(ymd(d)); }
-  dates.reverse();
-  const pts={}; let need=[];
-  for(const d of dates){ const c=localStorage.getItem('h:'+d); if(c) pts[d]=JSON.parse(c); else need.push(d); }
-  const draw=()=>{
-    series = dates.filter(d=>pts[d]&&pts[d][a]&&pts[d][b]).map(d=>({d, v:pts[d][b]/pts[d][a]}));
-    if(R && R.rates[a] && R.rates[b] && (!series.length || series[series.length-1].d < R.date)) series.push({d:R.date, v:R.rates[b]/R.rates[a]});
-    drawChart();
-  };
-  draw();
+  dates.reverse(); cDates=dates;
+  const need=[];
+  for(const d of dates){ if(pts[d]) continue; const c=localStorage.getItem('h:'+d); if(c) pts[d]=JSON.parse(c); else need.push(d); }
+  drawAllCharts();
   let done=0; const total=need.length;
   $('#chartMsg').textContent = total ? `載入歷史資料 0/${total}…` : '';
   for(let i=0;i<need.length;i+=6){
@@ -643,50 +661,46 @@ async function loadChart(){
     }));
     if(id!==loadId) return;
     $('#chartMsg').textContent = `載入歷史資料 ${done}/${total}…`;
-    draw();
+    drawAllCharts();
   }
-  if(id===loadId) $('#chartMsg').textContent = series.length<2 ? '無法取得歷史資料（請檢查網路）' : '';
+  if(id===loadId) $('#chartMsg').textContent = Object.values(mc).some(o=>o.series.length<2) ? '無法取得歷史資料（請檢查網路）' : '';
 }
-let hover=-1;
-function drawChart(){
+function drawMini(o){
+  const {cv,series,b,hover}=o, k=o.a+o.b, ctx=cv.getContext('2d');
   const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
+  if(!W) return;
   cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
-  const amt=+S.chart.amt||1;
-  if(series.length<2){ $('#cMin').textContent=$('#cMax').textContent='—'; $('#cChg').textContent=''; return; }
-  const vs=series.map(p=>p.v*amt), mn=Math.min(...vs), mx=Math.max(...vs);
-  $('#cMin').textContent=fmt(mn); $('#cMax').textContent=fmt(mx);
-  const ch=(vs[vs.length-1]/vs[0]-1)*100;
-  const el=$('#cChg'); el.textContent=`區間 ${ch>=0?'▲ +':'▼ '}${ch.toFixed(2)}%`; el.style.color= ch>=0?'var(--up)':'var(--down)';
-  const L=8, Rr=W-8, T=14, B=H-30, span=(mx-mn)||mx*0.001||1, lo=mn-span*0.08, hi=mx+span*0.08;
+  if(series.length<2){ $('#l'+k).textContent=$('#h'+k).textContent='—'; $('#p'+k).textContent=''; return; }
+  const vs=series.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs);
+  $('#l'+k).textContent=fv(mn,b); $('#h'+k).textContent=fv(mx,b);
+  const ch=(vs[vs.length-1]/vs[0]-1)*100, pe=$('#p'+k);
+  pe.textContent=`${ch>=0?'▲+':'▼'}${ch.toFixed(2)}%`; pe.style.color= ch>=0?'var(--up)':'var(--down)';
+  const L=6, Rr=W-6, T=6, B=H-18, span=(mx-mn)||mx*0.001||1, lo=mn-span*0.08, hi=mx+span*0.08;
   const X=i=>L+(Rr-L)*i/(vs.length-1), Y=v=>B-(B-T)*(v-lo)/(hi-lo);
-  ctx.font='14px system-ui'; ctx.fillStyle='#c9d6e2'; ctx.strokeStyle='#2a3a49'; ctx.lineWidth=1;
-  for(let g=0;g<=3;g++){ const v=lo+(hi-lo)*g/3, y=Y(v); ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(Rr,y); ctx.stroke(); ctx.fillText(fmt(v), L+2, y-4); }
-  ctx.textAlign='center';
-  for(let g=0;g<4;g++){ const i=Math.round((vs.length-1)*g/3); const d=series[i].d.slice(5).replace('-','/'); ctx.textAlign= g===0?'left': g===3?'right':'center'; ctx.fillText(d, X(i), H-8); }
+  ctx.strokeStyle='#2a3a49'; ctx.lineWidth=1;
+  for(let g=0;g<=2;g++){ const y=T+(B-T)*g/2; ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(Rr,y); ctx.stroke(); }
+  ctx.font='12px system-ui'; ctx.fillStyle='#9fb0c0';
+  for(let g=0;g<3;g++){ const i=Math.round((vs.length-1)*g/2); ctx.textAlign= g===0?'left': g===2?'right':'center'; ctx.fillText(series[i].d.slice(5).replace('-','/'), X(i), H-4); }
   ctx.textAlign='left';
-  const grad=ctx.createLinearGradient(0,T,0,B); grad.addColorStop(0,'rgba(56,189,248,.45)'); grad.addColorStop(1,'rgba(56,189,248,0)');
+  const grad=ctx.createLinearGradient(0,T,0,B); grad.addColorStop(0,'rgba(56,189,248,.4)'); grad.addColorStop(1,'rgba(56,189,248,0)');
   ctx.beginPath(); vs.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));
   ctx.lineTo(X(vs.length-1),B); ctx.lineTo(X(0),B); ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
-  ctx.beginPath(); vs.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v))); ctx.strokeStyle='#38bdf8'; ctx.lineWidth=2.5; ctx.stroke();
+  ctx.beginPath(); vs.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v))); ctx.strokeStyle='#38bdf8'; ctx.lineWidth=2; ctx.stroke();
+  // 最高/最低點
+  const iMx=vs.indexOf(mx), iMn=vs.indexOf(mn);
+  ctx.fillStyle='#f87171'; ctx.beginPath(); ctx.arc(X(iMx),Y(mx),3,0,7); ctx.fill();
+  ctx.fillStyle='#4ade80'; ctx.beginPath(); ctx.arc(X(iMn),Y(mn),3,0,7); ctx.fill();
   if(hover>=0 && hover<vs.length){
     const x=X(hover), y=Y(vs[hover]);
     ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,T); ctx.lineTo(x,B); ctx.stroke();
-    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,5,0,7); ctx.fill();
-    const txt=`${series[hover].d}  ${fmt(vs[hover])}`; ctx.font='bold 16px system-ui';
-    const w=ctx.measureText(txt).width+16, bx=Math.min(Math.max(x-w/2,L),Rr-w);
-    ctx.fillStyle='#000d'; ctx.fillRect(bx,T,w,26); ctx.fillStyle='#fff'; ctx.fillText(txt,bx+8,T+19);
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.arc(x,y,4,0,7); ctx.fill();
+    const txt=`${series[hover].d.slice(5)}  ${fv(vs[hover],b)}`; ctx.font='bold 14px system-ui';
+    const w=ctx.measureText(txt).width+12, bx=Math.min(Math.max(x-w/2,L),Rr-w);
+    ctx.fillStyle='#000d'; ctx.fillRect(bx,T,w,22); ctx.fillStyle='#fff'; ctx.fillText(txt,bx+6,T+16);
   }
 }
-function hoverAt(e){ if(series.length<2) return; const r=cv.getBoundingClientRect(); const f=(e.clientX-r.left-8)/(r.width-16); hover=Math.max(0,Math.min(series.length-1,Math.round(f*(series.length-1)))); drawChart(); }
-cv.addEventListener('pointerdown', e=>{ cv.setPointerCapture(e.pointerId); hoverAt(e); });
-cv.addEventListener('pointermove', e=>{ if(e.buttons||e.pointerType==='touch') hoverAt(e); });
-cv.addEventListener('pointerup', ()=>{ setTimeout(()=>{hover=-1; drawChart();},1500); });
-$('#ranges').onclick = e=>{ const d=e.target.dataset.d; if(!d) return; S.chart.days=+d; save(); hover=-1; loadChart(); };
-$('#cFrom').onchange = ()=>{ S.chart.from=$('#cFrom').value; save(); loadChart(); };
-$('#cTo').onchange = ()=>{ S.chart.to=$('#cTo').value; save(); loadChart(); };
-$('#cSwap').onclick = ()=>{ [S.chart.from,S.chart.to]=[S.chart.to,S.chart.from]; $('#cFrom').value=S.chart.from; $('#cTo').value=S.chart.to; save(); loadChart(); };
-$('#cAmt').oninput = ()=>{ S.chart.amt=parseFloat($('#cAmt').value)||1; save(); renderChartNow(); drawChart(); };
-addEventListener('resize', ()=>drawChart());
+$('#ranges').onclick = e=>{ const d=e.target.dataset.d; if(!d) return; S.chart.days=+d; save(); loadChart(); };
+addEventListener('resize', ()=>{ if(chartLoaded) drawAllCharts(); });
 
 // ---------- gold ----------
 const PNJ_URL='https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00';
@@ -967,12 +981,11 @@ $('#uPad').addEventListener('click',e=>{
 });
 
 // ---------- nav ----------
-let chartLoaded=false;
 $('#nav').onclick = e=>{
   const b=e.target.closest('button'); if(!b) return; const v=b.dataset.v;
   [...$('#nav').children].forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
-  if(v==='chart'){ if(!chartLoaded){ chartLoaded=true; loadChart(); } else drawChart(); }
+  if(v==='chart'){ if(!chartLoaded){ chartLoaded=true; loadChart(); } else drawAllCharts(); }
   if(v==='set'){ renderSetList(); renderMyRef(); renderMyList(); }
   if(v==='calc'){ renderCalc(); renderUnit(); }
   if(v==='gold'){ if(gMode==='metal'){ renderMetals(); } else { renderGold(); const G=ld('fx_gold'); if(!G||Date.now()-G.fetched>1800e3) loadGold(); } }
@@ -983,7 +996,6 @@ $('#btnRefresh').onclick = ()=>loadRates(true);
 $('#ver').textContent=VERSION; $('#hVer').textContent=VERSION;
 if(S.cmode==='unit') document.querySelector('.seg [data-m="unit"]').click();
 $('#sPrec').value=S.prec; $('#sGas').value=S.gas||'';
-$('#cFrom').value=S.chart.from; $('#cTo').value=S.chart.to; $('#cAmt').value=S.chart.amt;
 $('#mFrom').value=S.myFrom; $('#mTo').value=S.myTo;
 showUpd(); renderConv();
 // 超過 1 小時才自動更新
