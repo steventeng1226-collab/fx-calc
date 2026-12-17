@@ -409,7 +409,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.5.2';
+const VERSION = 'v1.5.3';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -435,7 +435,7 @@ function toast(t){ const el=$('#toast'); el.textContent=t; el.style.display='blo
 // ---------- rates ----------
 const API1 = d => `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${d}/v1/currencies/usd.json`;
 const API2 = d => `https://${d}.currency-api.pages.dev/v1/currencies/usd.json`;
-function pick(obj){ const r={}; CODES.forEach(c=>{ const v=obj[c.toLowerCase()] ?? obj[c]; if(v) r[c]=+v; }); r.USD=1; return r; }
+function pick(obj){ const r={}; [...CODES,'SEK'].forEach(c=>{ const v=obj[c.toLowerCase()] ?? obj[c]; if(v) r[c]=+v; }); r.USD=1; return r; }
 async function getJSON(u){ const res = await fetch(u,{cache:'no-store'}); if(!res.ok) throw new Error(res.status); return res.json(); }
 async function fetchDay(d){
   try { return await getJSON(API1(d)); } catch(e){ return await getJSON(API2(d)); }
@@ -659,7 +659,12 @@ $('#mList').addEventListener('click', e=>{ const i=e.target.dataset.x; if(i==nul
 // ---------- chart ----------
 let chartLoaded=false;
 if(!S.chart.v149){ S.chart.days=90; S.chart.v149=1; }
-const PAIRS=[['USD','VND'],['USD','TWD'],['TWD','VND']];
+const PAIRS=[['USD','VND'],['USD','TWD'],['TWD','VND'],['DXY','']];
+// ICE 美元指數：6 幣固定權重（p 為每 1 USD 可換的外幣）
+function dxyOf(p){ if(!p||!p.EUR||!p.JPY||!p.GBP||!p.CAD||!p.SEK||!p.CHF) return NaN;
+  return 50.14348112*Math.pow(p.EUR,0.576)*Math.pow(p.JPY,0.136)*Math.pow(p.GBP,0.119)*Math.pow(p.CAD,0.091)*Math.pow(p.SEK,0.042)*Math.pow(p.CHF,0.036); }
+function dxyNow(){ try{ const M=JSON.parse(localStorage.getItem('fx_metals')||'null'), d=M&&M.metals&&M.metals['DX-Y.NYB'];
+  if(d&&d.price>0&&Date.now()-M.fetched<864e5) return d.price; }catch(e){} return dxyOf(R&&R.rates); }
 let pts={}, cDates=[], loadId=0;
 const mc={}; // key -> {cv, series, hover}
 const fv=(v,b)=> NODEC.includes(b)&&v<1000 ? v.toLocaleString('en',{minimumFractionDigits:1,maximumFractionDigits:1}) : fmt(v,b);
@@ -669,7 +674,7 @@ function buildMini(){
   const box=$('#miniCharts'); if(box.children.length) return;
   PAIRS.forEach(([a,b])=>{
     const k=a+b, el=document.createElement('div'); el.className='mc';
-    el.innerHTML=`<div class="mh"><span class="mt">${a} → ${b}</span><span><span class="mcv" id="v${k}">—</span><span class="mcp" id="p${k}"></span></span></div>
+    el.innerHTML=`<div class="mh"><span class="mt">${a==='DXY'?'美元指數 DXY':a+' → '+b}</span><span><span class="mcv" id="v${k}">—</span><span class="mcp" id="p${k}"></span></span></div>
       <div class="mm2"><span>最低 <b id="l${k}">—</b></span><span>最高 <b id="h${k}">—</b></span></div><canvas></canvas>${a==='USD'&&b==='VND'?'<div class="lgd" id="uvLg"></div>':''}`;
     box.appendChild(el);
     const cv=el.querySelector('canvas'); const o=mc[k]={cv,a,b,series:[],hover:-1};
@@ -684,6 +689,13 @@ function drawAllCharts(){
   { const g=$('#uvLg'); if(g){ let h='<span><i style="border-color:#fb923c"></i>30日均</span><span><i style="border-color:#c084fc"></i>90日均</span>'; if(+S.dep.target>0) h+='<span><i style="border-color:#4ade80;border-top-style:dashed"></i>目標</span>'; if(isFinite(logAvg())) h+='<span><i style="border-color:#facc15;border-top-style:dashed"></i>我的成本</span>'; h+='<span>（線以中間價繪製）</span>'; g.innerHTML=h; } }
   Object.values(mc).forEach(o=>{
     const {a,b}=o;
+    if(a==='DXY'){
+      o.series = cDates.map(d=>({d, v:dxyOf(pts[d])})).filter(x=>isFinite(x.v));
+      const now=dxyNow();
+      if(isFinite(now)){ const td=R&&R.date||ymd(new Date()); if(!o.series.length||o.series[o.series.length-1].d<td) o.series.push({d:td,v:now}); else o.series[o.series.length-1].v=now; $('#vDXY').textContent=fmt(now); }
+      if(!isFinite(now)&&o.series.length) $('#vDXY').textContent=fmt(o.series[o.series.length-1].v);
+      drawMini(o); return;
+    }
     o.series = cDates.filter(d=>pts[d]&&pts[d][a]&&pts[d][b]).map(d=>({d, v:pts[d][b]/pts[d][a]}));
     if(R && R.rates[a] && R.rates[b]){
       const now=R.rates[b]/R.rates[a];
@@ -698,7 +710,7 @@ function datesBack(days, step, offset=1){ const out=[]; const t=new Date(); t.se
   for(let i=0;i<days;i+=step){ const d=new Date(t); d.setUTCDate(t.getUTCDate()-i); out.push(ymd(d)); } return out.reverse(); }
 async function ensureDays(dates, isCur, onStep){
   const need=[];
-  for(const d of new Set(dates)){ if(pts[d]) continue; const c=localStorage.getItem('h:'+d); if(c) pts[d]=JSON.parse(c); else need.push(d); }
+  for(const d of new Set(dates)){ if(pts[d]&&pts[d].SEK) continue; const c=localStorage.getItem('h:'+d); const p=c?JSON.parse(c):null; if(p) pts[d]=p; if(!p||!p.SEK) need.push(d); }
   let done=0; const total=need.length; onStep(0,total);
   for(let i=0;i<need.length;i+=6){
     await Promise.all(need.slice(i,i+6).map(async d=>{
