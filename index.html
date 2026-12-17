@@ -162,6 +162,22 @@ canvas{width:100%;height:280px;display:block;touch-action:none}
 canvas.mc{width:100%;height:110px;display:block;touch-action:none}
 /* v1.3.4 銀行價對照 */
 .bkw{background:var(--row);border-radius:12px;padding:8px 12px;margin:6px 0}
+.tm{background:var(--row);border-radius:14px;padding:10px 12px;margin-bottom:10px;border-left:6px solid #64748b}
+.tm .t1{display:flex;justify-content:space-between;align-items:baseline}
+.tm .big2{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+.tm .sig{font-size:16px;font-weight:700;padding:2px 10px;border-radius:12px}
+.tm .bar{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#f87171,#64748b,#4ade80);margin:8px 0 4px}
+.tm .bar i{position:absolute;top:-4px;width:4px;height:18px;background:#fff;border-radius:2px;transform:translateX(-2px)}
+.tm .rr{display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
+.kv{display:flex;justify-content:space-between;font-size:16px;padding:5px 0;border-top:1px solid var(--line)}
+.kv:first-of-type{border-top:0}
+.kv b{font-variant-numeric:tabular-nums}
+.dep input{font-size:18px;padding:8px}
+.lgd{display:flex;gap:10px;font-size:12px;color:var(--sub);margin-top:2px;flex-wrap:wrap}
+.lgd i{display:inline-block;width:14px;height:0;border-top:2px solid;vertical-align:middle;margin-right:3px}
+.lg2{display:flex;justify-content:space-between;align-items:center;font-size:15px;padding:6px 0;border-top:1px solid var(--line)}
+.lg2 button{background:none;border:0;color:var(--down);font-size:18px}
+.goal{background:#14532d;color:#bbf7d0;border-radius:10px;padding:6px 10px;font-size:15px;font-weight:700;margin:6px 0}
 .bkt{font-size:12px;color:var(--sub);margin-bottom:2px}
 .bk{font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums}
 /* v1.3.8 下拉更新 */
@@ -247,6 +263,33 @@ canvas{height:230px}
       </div>
       <div id="miniCharts"></div>
       <div id="chartMsg"></div>
+    </div>
+  </section>
+
+  <!-- 定存 -->
+  <section class="view" id="v-dep">
+    <div class="pad dep">
+      <div class="tm" id="tmCard"><div class="muted">載入中…</div></div>
+      <div class="card">
+        <h3>🎯 目標匯率</h3>
+        <div class="fl"><span class="lab">銀行</span><select id="dBank"><option value="VTB">VietinBank</option><option value="VCB">Vietcombank</option></select><span class="lab">優惠</span><input id="dBonus" type="number" inputmode="numeric" style="max-width:80px"></div>
+        <div class="fl"><span class="lab">買入價達</span><input id="dTarget" type="number" inputmode="numeric" placeholder="例：26000"><span class="lab">提醒</span></div>
+        <div class="muted" style="font-size:13px">以「銀行轉帳買入價＋優惠」判斷（＝銀行 App 實際換到的價）。每月 8 日定存：5～7 日未達標會提醒先換定存的錢。</div>
+      </div>
+      <div class="card">
+        <h3>🧮 定存試算</h3>
+        <div class="fl"><span class="lab">美金</span><input id="dUsd" type="number" inputmode="decimal"></div>
+        <div class="fl"><span class="lab">年利率%</span><input id="dRate" type="number" inputmode="decimal"><span class="lab">期數(月)</span><input id="dMon" type="number" inputmode="numeric"></div>
+        <div id="dOut"></div>
+      </div>
+      <div class="card">
+        <h3>📒 換匯紀錄</h3>
+        <div class="fl"><input id="lDate" type="date"><input id="lUsd" type="number" inputmode="decimal" placeholder="美金"></div>
+        <div class="fl"><span class="lab">匯率</span><input id="lRate" type="number" inputmode="decimal" placeholder="1 USD = ? VND"></div>
+        <button class="btn" id="lAdd">＋ 新增紀錄</button>
+        <div id="lSum" style="margin-top:10px"></div>
+        <div id="lList"></div>
+      </div>
     </div>
   </section>
 
@@ -343,6 +386,7 @@ canvas{height:230px}
 <nav id="nav">
   <button data-v="conv" class="on"><span>⇆</span>換算</button>
   <button data-v="chart"><span>📈</span>圖表</button>
+  <button data-v="dep"><span>🏦</span>定存</button>
   <button data-v="gold"><span>💍</span>黃金</button>
   <button data-v="calc"><span>🧮</span>計算機</button>
   <button data-v="set"><span>⚙</span>設定</button>
@@ -361,7 +405,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.4.9';
+const VERSION = 'v1.5.1';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -376,6 +420,8 @@ const $ = s => document.querySelector(s);
 const DEF = {list:['USD','TWD','VND','JPY','CNY'], active:'TWD', expr:'1', prec:'auto', custom:[], chart:{from:'USD',to:'VND',days:90,amt:1}, myFrom:'USD', myTo:'TWD'};
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('fx_state')||'{}')); } catch(e){ S = {...DEF}; }
+if(!S.dep) S.dep={usd:1000,rate:8.3,mon:12,target:null};
+if(!S.dep.bank){ S.dep.bank='VTB'; S.dep.bonus=40; if(!S.dep.target) S.dep.target=26000; } if(!S.fxlog) S.fxlog=[];
 const save = () => { try{ localStorage.setItem('fx_state', JSON.stringify(S)); }catch(e){} };
 let R = null; // {date, fetched, rates:{CODE: per USD}}
 try { R = JSON.parse(localStorage.getItem('fx_rates')||'null'); } catch(e){}
@@ -405,7 +451,7 @@ async function loadRates(manual){
       if(resp.items) try{ localStorage.setItem('fx_gold', JSON.stringify({fetched:Date.now(), items:resp.items, errors:resp.errors||[]})); }catch(e){}
       const j=resp.fx||{};
       if(!(j.rates && Object.keys(j.rates).length)){
-        if(R) R.liveErr = resp.error ? 'Apps Script 錯誤：'+resp.error : (resp.ver!=='1.4.7' ? `Apps Script 是 ${resp.ver||'舊版'}：請部署 v1.4.7` : '沒有匯率資料');
+        if(R) R.liveErr = resp.error ? 'Apps Script 錯誤：'+resp.error : (!/^1\.(4\.7|5\.)/.test(resp.ver||'') ? `Apps Script 是 ${resp.ver||'舊版'}：請部署 v1.5.1` : '沒有匯率資料');
       } else {
         if(!R) R={date:'',fetched:Date.now(),rates:{USD:1}};
         Object.assign(R.rates, j.rates); R.fetched=Date.now();
@@ -416,7 +462,7 @@ async function loadRates(manual){
   } else if(R){ R.live=null; R.liveErr='未設定 Apps Script 網址'; }
   if(R){ if(R.liveErr) R.live=null; localStorage.setItem('fx_rates', JSON.stringify(R)); if(manual) toast(R.live?'已更新（即時）✓':'即時匯率失敗：'+R.liveErr); }
   else if(manual) toast('無法連線，使用上次匯率');
-  showUpd(); renderConv(); renderChartNow(); renderMyRef();
+  showUpd(); renderConv(); renderChartNow(); renderMyRef(); if(typeof depLoaded!=='undefined'&&depLoaded) renderDep();
 }
 function showUpd(){
   if(!R){ $('#upd').innerHTML='尚無匯率'; return; }
@@ -514,6 +560,7 @@ function renderConv(){
   if(vb){ const d=(vb.buyTransfer/vb.mid-1)*100;
     vcb=`<div class="bk">🏦 Vietcombank 牌告　買入 <b>${fmt(vb.buyTransfer,'VND')}</b>　賣出 <b>${fmt(vb.sell,'VND')}</b></div>
       <div class="bk" style="font-size:12px;color:var(--sub)">現金買入 ${fmt(vb.buyCash,'VND')}・中間價 ${fmt(vb.mid,'VND')}（App 用此價）・你賣美元約拿買入價，比中間價 <span style="color:var(--down)">${d.toFixed(2)}%</span></div>`; }
+  if(R&&R.rates.VND){ const mb=myBank(); vcb=`<div class="bk">💵 你可換：<b>${fmt(buyNow(),'VND')}</b>（${buyLabel()}）</div>${depBanner()}`+vcb; }
   if(cmp||vcb) $('#rows').insertAdjacentHTML('beforeend', `<div class="bkw"><div class="bkt">銀行價 vs 市場價（1 USD → VND）</div>${vcb}${cmp}</div>`);
 }
 let pressT, pressed=false;
@@ -619,7 +666,7 @@ function buildMini(){
   PAIRS.forEach(([a,b])=>{
     const k=a+b, el=document.createElement('div'); el.className='mc';
     el.innerHTML=`<div class="mh"><span class="mt">${a} → ${b}</span><span><span class="mcv" id="v${k}">—</span><span class="mp" id="p${k}"></span></span></div>
-      <div class="mm2"><span>最低 <b id="l${k}">—</b></span><span>最高 <b id="h${k}">—</b></span></div><canvas></canvas>`;
+      <div class="mm2"><span>最低 <b id="l${k}">—</b></span><span>最高 <b id="h${k}">—</b></span></div><canvas></canvas>${a==='USD'&&b==='VND'?'<div class="lgd" id="uvLg"></div>':''}`;
     box.appendChild(el);
     const cv=el.querySelector('canvas'); const o=mc[k]={cv,a,b,series:[],hover:-1};
     const at=e=>{ if(o.series.length<2) return; const r=cv.getBoundingClientRect(); const f=(e.clientX-r.left-6)/(r.width-12); o.hover=Math.max(0,Math.min(o.series.length-1,Math.round(f*(o.series.length-1)))); drawMini(o); };
@@ -630,6 +677,7 @@ function buildMini(){
 }
 function drawAllCharts(){
   buildMini();
+  { const g=$('#uvLg'); if(g){ let h='<span><i style="border-color:#fb923c"></i>30日均</span><span><i style="border-color:#c084fc"></i>90日均</span>'; if(+S.dep.target>0) h+='<span><i style="border-color:#4ade80;border-top-style:dashed"></i>目標</span>'; if(isFinite(logAvg())) h+='<span><i style="border-color:#facc15;border-top-style:dashed"></i>我的成本</span>'; h+='<span>（線以中間價繪製）</span>'; g.innerHTML=h; } }
   Object.values(mc).forEach(o=>{
     const {a,b}=o;
     o.series = cDates.filter(d=>pts[d]&&pts[d][a]&&pts[d][b]).map(d=>({d, v:pts[d][b]/pts[d][a]}));
@@ -642,37 +690,81 @@ function drawAllCharts(){
     drawMini(o);
   });
 }
-async function loadChart(){
-  const id=++loadId, days=S.chart.days;
-  [...$('#ranges').children].forEach(x=>x.classList.toggle('on', +x.dataset.d===days));
-  const step = days<=30?1 : days<=90?2 : days<=180?4 : 7;
-  const dates=[]; const t=new Date(); t.setUTCDate(t.getUTCDate()-1);
-  for(let i=0;i<days;i+=step){ const d=new Date(t); d.setUTCDate(t.getUTCDate()-i); dates.push(ymd(d)); }
-  dates.reverse(); cDates=dates;
+function datesBack(days, step, offset=1){ const out=[]; const t=new Date(); t.setUTCDate(t.getUTCDate()-offset);
+  for(let i=0;i<days;i+=step){ const d=new Date(t); d.setUTCDate(t.getUTCDate()-i); out.push(ymd(d)); } return out.reverse(); }
+async function ensureDays(dates, isCur, onStep){
   const need=[];
-  for(const d of dates){ if(pts[d]) continue; const c=localStorage.getItem('h:'+d); if(c) pts[d]=JSON.parse(c); else need.push(d); }
-  drawAllCharts();
-  let done=0; const total=need.length;
-  $('#chartMsg').textContent = total ? `載入歷史資料 0/${total}…` : '';
+  for(const d of new Set(dates)){ if(pts[d]) continue; const c=localStorage.getItem('h:'+d); if(c) pts[d]=JSON.parse(c); else need.push(d); }
+  let done=0; const total=need.length; onStep(0,total);
   for(let i=0;i<need.length;i+=6){
     await Promise.all(need.slice(i,i+6).map(async d=>{
       try{ const j=await fetchDay(d); const p=pick(j.usd); pts[d]=p; try{localStorage.setItem('h:'+d, JSON.stringify(p));}catch(e){} }catch(e){}
       done++;
     }));
-    if(id!==loadId) return;
-    $('#chartMsg').textContent = `載入歷史資料 ${done}/${total}…`;
-    drawAllCharts();
+    if(!isCur()) return false;
+    onStep(done,total);
   }
-  if(id===loadId) $('#chartMsg').textContent = Object.values(mc).some(o=>o.series.length<2) ? '無法取得歷史資料（請檢查網路）' : '';
+  return true;
 }
+async function loadChart(){
+  const id=++loadId, days=S.chart.days;
+  [...$('#ranges').children].forEach(x=>x.classList.toggle('on', +x.dataset.d===days));
+  const step = days<=30?1 : days<=90?2 : days<=180?4 : 7;
+  cDates=datesBack(days,step);
+  const extra=datesBack(90,3,days+1); // 給 30/90 日均線用
+  drawAllCharts();
+  const ok=await ensureDays([...cDates,...extra], ()=>id===loadId, (d,t)=>{ $('#chartMsg').textContent = t&&d<t ? `載入歷史資料 ${d}/${t}…` : ''; if(d) drawAllCharts(); });
+  if(ok && id===loadId) $('#chartMsg').textContent = Object.values(mc).some(o=>o.series.length<2) ? '無法取得歷史資料（請檢查網路）' : '';
+}
+// ---- USD/VND 共用 ----
+function vbank(){ return R&&R.bank&&R.bank.VND; }
+function midNow(){ return R&&R.rates.VND ? R.rates.VND : NaN; }
+const BANKN={VTB:'VietinBank',VCB:'Vietcombank'};
+function myBank(){ const b=R&&R.bank; if(!b) return null; return S.dep.bank==='VCB' ? b.VND : (b.VTB||null); }
+function buyEst(){ return !myBank(); }
+function buyNow(){ const v=myBank(), bo=+S.dep.bonus||0; return (v&&v.buyTransfer ? v.buyTransfer : midNow()-150) + bo; }
+function spreadBuy(){ const m=midNow(); return isFinite(m) ? m-buyNow() : 150; }
+function buyLabel(){ const bo=+S.dep.bonus||0; return `${BANKN[S.dep.bank]||'VietinBank'} 轉帳買入${bo?'＋'+bo:''}${buyEst()?'・估':''}`; }
+function vnDay(){ return new Date(Date.now()+7*3600e3).getUTCDate(); }
+function depPhase(){ // 依每月 8 日定存
+  const d=vnDay(), t=new Date(Date.now()+7*3600e3); let n;
+  if(d<8) n=8-d; else { const nx=new Date(Date.UTC(t.getUTCFullYear(),t.getUTCMonth()+1,8)); n=Math.round((nx-Date.UTC(t.getUTCFullYear(),t.getUTCMonth(),d))/864e5); }
+  return {d, n, due: d>=5&&d<=7, today: d===8};
+}
+function depBanner(){
+  const t=+S.dep.target, b=buyNow(), p=depPhase(); if(!isFinite(b)) return '';
+  const gap=t>0?Math.round(t-b):0;
+  if(t>0 && b>=t) return `<div class="goal">🎯 ${fmt(b,'VND')} 已達 ${fmt(t,'VND')}，可以換</div>`;
+  if(p.today) return `<div class="goal" style="background:#1e3a8a;color:#bfdbfe">📅 今天 8 日定存日</div>`;
+  if(p.due) return `<div class="goal" style="background:#713f12;color:#fde68a">⏰ 剩 ${p.n} 天到 8 日，該換定存的錢了${t>0?`（差 ${fmt(gap,'VND')}）`:''}</div>`;
+  return `<div class="muted" style="font-size:14px;margin:4px 0">📅 距離 8 日定存還有 ${p.n} 天${t>0?`・差 ${fmt(gap,'VND')} 到 ${fmt(t,'VND')}`:''}</div>`;
+}
+function sellNow(){ const v=myBank()||vbank(); return v&&v.sell ? v.sell : midNow()+240; }
+function vndKeys(){ return Object.keys(pts).filter(d=>pts[d]&&pts[d].VND).sort(); }
+function maAt(keys, d, n, nowV){
+  const t=new Date(d+'T00:00:00Z'); t.setUTCDate(t.getUTCDate()-n); const from=ymd(t);
+  const vs=keys.filter(k=>k>from&&k<=d).map(k=>pts[k].VND);
+  if(R&&R.date&&d>=R.date&&isFinite(nowV)) vs.push(nowV);
+  return vs.length>=3 ? vs.reduce((x,y)=>x+y,0)/vs.length : NaN;
+}
+function logAvg(){ const L=S.fxlog||[]; const u=L.reduce((x,y)=>x+y.usd,0); return u>0 ? L.reduce((x,y)=>x+y.usd*y.rate,0)/u : NaN; }
+function goalHit(){ const t=+S.dep.target; return t>0 && buyNow()>=t ? t : 0; }
 function drawMini(o){
   const {cv,series,b,hover}=o, k=o.a+o.b, ctx=cv.getContext('2d');
   const dpr=devicePixelRatio||1, W=cv.clientWidth, H=cv.clientHeight;
   if(!W) return;
   cv.width=W*dpr; cv.height=H*dpr; ctx.setTransform(dpr,0,0,dpr,0,0); ctx.clearRect(0,0,W,H);
   if(series.length<2){ $('#l'+k).textContent=$('#h'+k).textContent='—'; $('#p'+k).textContent=''; return; }
-  const vs=series.map(p=>p.v), mn=Math.min(...vs), mx=Math.max(...vs);
+  const vs=series.map(p=>p.v); let mn=Math.min(...vs), mx=Math.max(...vs);
+  const isUV=o.a==='USD'&&o.b==='VND', ov=[];
+  if(isUV){ const keys=vndKeys(), nv=midNow(), sp=spreadBuy();
+    ov.push({vs:series.map(p=>maAt(keys,p.d,30,nv)),c:'#fb923c'},{vs:series.map(p=>maAt(keys,p.d,90,nv)),c:'#c084fc'});
+    const t=+S.dep.target, av=logAvg();
+    if(t>0) ov.push({h:t+sp,c:'#4ade80'}); if(isFinite(av)) ov.push({h:av+sp,c:'#facc15'}); }
+  const rawMn=mn, rawMx=mx;
+  ov.forEach(x=>{ const arr=x.vs||[x.h]; arr.forEach(v=>{ if(isFinite(v)&&v>rawMn-(rawMx-rawMn)*0.6&&v<rawMx+(rawMx-rawMn)*0.6){ mn=Math.min(mn,v); mx=Math.max(mx,v);} }); });
   $('#l'+k).textContent=fv(mn,b); $('#h'+k).textContent=fv(mx,b);
+  $('#l'+k).textContent=fv(rawMn,b); $('#h'+k).textContent=fv(rawMx,b);
   const ch=(vs[vs.length-1]/vs[0]-1)*100, pe=$('#p'+k);
   pe.textContent=`${ch>=0?'▲+':'▼'}${ch.toFixed(2)}%`; pe.style.color= ch>=0?'var(--up)':'var(--down)';
   const L=6, Rr=W-6, T=6, B=H-18, span=(mx-mn)||mx*0.001||1, lo=mn-span*0.08, hi=mx+span*0.08;
@@ -686,10 +778,14 @@ function drawMini(o){
   ctx.beginPath(); vs.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)));
   ctx.lineTo(X(vs.length-1),B); ctx.lineTo(X(0),B); ctx.closePath(); ctx.fillStyle=grad; ctx.fill();
   ctx.beginPath(); vs.forEach((v,i)=>i?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v))); ctx.strokeStyle='#38bdf8'; ctx.lineWidth=2; ctx.stroke();
+  ov.forEach(x=>{ ctx.strokeStyle=x.c; ctx.lineWidth=1.5;
+    if(x.vs){ ctx.setLineDash([]); ctx.beginPath(); let st=false; x.vs.forEach((v,i)=>{ if(!isFinite(v)) return; st?ctx.lineTo(X(i),Y(v)):ctx.moveTo(X(i),Y(v)); st=true; }); ctx.stroke(); }
+    else if(x.h>=lo&&x.h<=hi){ ctx.setLineDash([5,4]); ctx.beginPath(); ctx.moveTo(L,Y(x.h)); ctx.lineTo(Rr,Y(x.h)); ctx.stroke(); }
+    ctx.setLineDash([]); });
   // 最高/最低點
-  const iMx=vs.indexOf(mx), iMn=vs.indexOf(mn);
-  ctx.fillStyle='#f87171'; ctx.beginPath(); ctx.arc(X(iMx),Y(mx),3,0,7); ctx.fill();
-  ctx.fillStyle='#4ade80'; ctx.beginPath(); ctx.arc(X(iMn),Y(mn),3,0,7); ctx.fill();
+  const iMx=vs.indexOf(rawMx), iMn=vs.indexOf(rawMn); { const mx0=rawMx, mn0=rawMn;
+  ctx.fillStyle='#f87171'; ctx.beginPath(); ctx.arc(X(iMx),Y(mx0),3,0,7); ctx.fill();
+  ctx.fillStyle='#4ade80'; ctx.beginPath(); ctx.arc(X(iMn),Y(mn0),3,0,7); ctx.fill(); }
   if(hover>=0 && hover<vs.length){
     const x=X(hover), y=Y(vs[hover]);
     ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,T); ctx.lineTo(x,B); ctx.stroke();
@@ -701,6 +797,66 @@ function drawMini(o){
 }
 $('#ranges').onclick = e=>{ const d=e.target.dataset.d; if(!d) return; S.chart.days=+d; save(); loadChart(); };
 addEventListener('resize', ()=>{ if(chartLoaded) drawAllCharts(); });
+
+// ---------- 定存 ----------
+let depLoaded=false, depId=0;
+async function loadDep(){
+  const id=++depId; renderDep();
+  const ds=[...datesBack(365,7), ...datesBack(90,2)];
+  await ensureDays(ds, ()=>id===depId, (d,t)=>{ renderDep(t&&d<t?`載入歷史資料 ${d}/${t}…`:''); });
+}
+function renderDep(msg=''){
+  const card=$('#tmCard'); if(!card) return;
+  const nv=midNow(), buy=buyNow();
+  const keys=vndKeys(), y1=datesBack(365,1)[0];
+  const hist=keys.filter(k=>k>=y1).map(k=>pts[k].VND); if(isFinite(nv)) hist.push(nv);
+  if(!isFinite(nv)){ card.innerHTML='<div class="muted">尚無匯率</div>'; }
+  else {
+    const lo=Math.min(...hist), hi=Math.max(...hist), pos= hi>lo ? (nv-lo)/(hi-lo)*100 : 50;
+    const today=R.date||ymd(new Date()), m30=maAt(keys,today,30,nv), m90=maAt(keys,today,90,nv), av=logAvg();
+    let sig='普通', col='#64748b';
+    if(hist.length>=10){ if(pos>=70 && !(nv<m90)) { sig='適合換'; col='#16a34a'; } else if(pos<=30 || nv<m90*0.997){ sig='可以再等'; col='#dc2626'; } }
+    const pc=(a)=>{ if(!isFinite(a)) return '—'; const d=(nv/a-1)*100; return `${fmt(a,'VND')}（現價 <span style="color:${d>=0?'var(--up)':'var(--down)'}">${d>=0?'+':''}${d.toFixed(2)}%</span>）`; };
+    card.style.borderLeftColor=col;
+    card.innerHTML=`<div class="t1"><span class="muted" style="font-size:14px">1 USD 可換（${buyLabel()}）</span><span class="sig" style="background:${col}" title="剩餘美金參考">${sig}</span></div>
+      <div class="big2">${fmt(buy,'VND')} <small style="font-size:14px;color:var(--sub)">VND</small></div>
+      ${depBanner()}
+      <div class="bar"><i style="left:${Math.max(0,Math.min(100,pos))}%"></i></div>
+      <div class="rr"><span>1年低 ${fmt(lo,'VND')}</span><span>位階 <b style="color:#fff">${hist.length>=10?pos.toFixed(0)+'%':'—'}</b></span><span>1年高 ${fmt(hi,'VND')}</span></div>
+      <div class="kv" style="margin-top:6px"><span>30日均</span><b>${pc(m30)}</b></div>
+      <div class="kv"><span>90日均</span><b>${pc(m90)}</b></div>
+      ${isFinite(av)?`<div class="kv"><span>我的平均成本</span><b>${fmt(av,'VND')}（買入價 <span style="color:${buy>=av?'var(--up)':'var(--down)'}">${buy>=av?'+':''}${((buy/av-1)*100).toFixed(2)}%</span>）</b></div>`:''}
+      <div class="muted" style="font-size:12px;margin-top:4px">右上燈號供剩餘美金參考；位階／均線以中間價計算（中間價 ${fmt(nv,'VND')}）${msg?'・'+msg:''}</div>`;
+  }
+  // 試算
+  const usd=+S.dep.usd||0, rate=+S.dep.rate||0, mon=+S.dep.mon||0, out=$('#dOut');
+  if(usd>0 && isFinite(buy)){
+    const vnd=usd*buy, it=vnd*rate/100*mon/12, tot=vnd+it, be=tot/usd, sell=sellNow(), room=(be/sell-1)*100;
+    const lo=Math.min(...hist), hi=Math.max(...hist), sw=hist.length>=10?(hi/lo-1)*100:NaN;
+    out.innerHTML=`<div class="kv"><span>現在可換</span><b>${fmt(vnd,'VND')} ₫</b></div>
+      <div class="kv"><span>利息（${mon} 個月）</span><b style="color:var(--up)">+${fmt(it,'VND')} ₫</b></div>
+      <div class="kv"><span>到期本息</span><b>${fmt(tot,'VND')} ₫</b></div>
+      <div class="kv"><span>損益平衡匯率</span><b>${fmt(be,'VND')}</b></div>
+      <div class="muted" style="font-size:14px;margin-top:6px">到期時 ${BANKN[S.dep.bank]||'VietinBank'} 賣出價低於 <b style="color:#fff">${fmt(be,'VND')}</b>，越盾定存就比放美金划算。
+目前賣出價 ${fmt(sell,'VND')}，安全空間 <b style="color:${room>=0?'var(--up)':'var(--down)'}">${room>=0?'+':''}${room.toFixed(2)}%</b>${isFinite(sw)?`（近 1 年最大波動 ${sw.toFixed(2)}%）`:''}。</div>`;
+  } else out.innerHTML='';
+  // 紀錄
+  const L=S.fxlog||[], av=logAvg();
+  const tu=L.reduce((x,y)=>x+y.usd,0), tv=L.reduce((x,y)=>x+y.usd*y.rate,0);
+  $('#lSum').innerHTML = L.length ? `<div class="kv"><span>累計</span><b>${fmt(tu)} USD → ${fmt(tv,'VND')} ₫</b></div><div class="kv"><span>平均成本</span><b>${fmt(av,'VND')}</b></div>` : '<div class="muted" style="font-size:14px">尚無紀錄</div>';
+  $('#lList').innerHTML = L.map((x,i)=>({x,i})).sort((p,q)=>q.x.d.localeCompare(p.x.d)).map(({x,i})=>`<div class="lg2"><span>${x.d}　${fmt(x.usd)} USD × ${fmt(x.rate,'VND')}</span><button data-i="${i}">✕</button></div>`).join('');
+}
+$('#dUsd').value=S.dep.usd; $('#dRate').value=S.dep.rate; $('#dMon').value=S.dep.mon; $('#dTarget').value=S.dep.target||''; $('#dBank').value=S.dep.bank; $('#dBonus').value=S.dep.bonus;
+$('#dBank').onchange=e=>{ S.dep.bank=e.target.value; save(); renderDep(); renderConv(); if(chartLoaded) drawAllCharts(); };
+[['#dUsd','usd'],['#dRate','rate'],['#dMon','mon'],['#dTarget','target'],['#dBonus','bonus']].forEach(([sel,k])=>$(sel).addEventListener('input',e=>{ S.dep[k]=parseFloat(e.target.value)||(k==='target'?null:0); save(); renderDep(); renderConv(); if(chartLoaded) drawAllCharts(); }));
+$('#lDate').value=ymd(new Date(Date.now()+7*3600e3));
+$('#lAdd').onclick=()=>{
+  const d=$('#lDate').value, u=parseFloat($('#lUsd').value), r=parseFloat($('#lRate').value)||Math.round(buyNow());
+  if(!d||!(u>0)){ toast('請輸入日期與美金金額'); return; }
+  if(!(r>1000)){ toast('請輸入匯率'); return; }
+  S.fxlog.push({d,usd:u,rate:r}); save(); $('#lUsd').value=''; $('#lRate').value=''; renderDep(); if(chartLoaded) drawAllCharts(); toast('已新增');
+};
+$('#lList').addEventListener('click',e=>{ const i=e.target.dataset.i; if(i==null) return; if(!confirm('刪除這筆紀錄？')) return; S.fxlog.splice(+i,1); save(); renderDep(); if(chartLoaded) drawAllCharts(); });
 
 // ---------- gold ----------
 const PNJ_URL='https://edge-api.pnj.io/ecom-frontend/v1/get-gold-price?zone=00';
@@ -986,6 +1142,7 @@ $('#nav').onclick = e=>{
   [...$('#nav').children].forEach(x=>x.classList.toggle('on',x===b));
   document.querySelectorAll('.view').forEach(x=>x.classList.toggle('on', x.id==='v-'+v));
   if(v==='chart'){ if(!chartLoaded){ chartLoaded=true; loadChart(); } else drawAllCharts(); }
+  if(v==='dep'){ $('#lRate').placeholder='目前買入 '+fmt(buyNow(),'VND'); if(!depLoaded){ depLoaded=true; loadDep(); } else renderDep(); }
   if(v==='set'){ renderSetList(); renderMyRef(); renderMyList(); }
   if(v==='calc'){ renderCalc(); renderUnit(); }
   if(v==='gold'){ if(gMode==='metal'){ renderMetals(); } else { renderGold(); const G=ld('fx_gold'); if(!G||Date.now()-G.fetched>1800e3) loadGold(); } }
@@ -1031,6 +1188,7 @@ async function pullRefresh(){
   const jobs=[loadRates(false)];
   if(view==='v-gold') jobs.push(gMode==='ring'?loadGold():loadMetals());
   if(view==='v-chart') jobs.push(loadChart());
+  if(view==='v-dep') jobs.push(loadDep());
   await Promise.allSettled(jobs);
   p.textContent=`已是最新 ${VERSION} ✓`;
   setTimeout(()=>{ p.style.transform='translate(-50%,-60px)'; },900);
