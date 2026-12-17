@@ -64,14 +64,18 @@ select,input{background:#0f1a24;color:#fff;border:1px solid var(--line);border-r
 .mm{display:flex;justify-content:space-between;font-size:17px;color:var(--sub);padding:2px 6px 6px}
 .mm b{color:#fff}
 canvas{width:100%;height:280px;display:block;touch-action:none}
-.mc{background:var(--row);border-radius:14px;padding:8px 10px;margin-bottom:8px}
-.mc .mh{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
-.mc .mt{font-size:17px;font-weight:700}
-.mc .mcv{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
-.mc .mp{font-size:15px;margin-left:6px}
-.mc .mm2{display:flex;justify-content:space-between;font-size:14px;color:var(--sub);margin:2px 0}
+.mc{background:var(--row);border-radius:12px;padding:5px 10px 4px;margin-bottom:6px}
+.mc .mh{display:flex;justify-content:space-between;align-items:baseline;gap:6px;white-space:nowrap}
+.mc .mt{font-size:16px;font-weight:700}
+.mc .mcv{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.mc .mcp{font-size:14px;margin-left:6px}
+.mc .mm2{display:none;justify-content:space-between;font-size:14px;color:var(--sub);margin:2px 0}
 .mc .mm2 b{color:#fff}
-.mc canvas{height:120px}
+.mc canvas{height:95px}
+#v-chart .ranges{margin:2px 0 6px}
+#v-chart .ranges button{padding:6px 0;font-size:15px}
+#v-chart .lgd{font-size:11px;gap:8px;margin-top:0}
+#chartMsg:empty{display:none}
 #chartMsg{text-align:center;color:var(--sub);font-size:16px;padding:8px}
 
 /* gold */
@@ -405,7 +409,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.5.1';
+const VERSION = 'v1.5.2';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -665,7 +669,7 @@ function buildMini(){
   const box=$('#miniCharts'); if(box.children.length) return;
   PAIRS.forEach(([a,b])=>{
     const k=a+b, el=document.createElement('div'); el.className='mc';
-    el.innerHTML=`<div class="mh"><span class="mt">${a} → ${b}</span><span><span class="mcv" id="v${k}">—</span><span class="mp" id="p${k}"></span></span></div>
+    el.innerHTML=`<div class="mh"><span class="mt">${a} → ${b}</span><span><span class="mcv" id="v${k}">—</span><span class="mcp" id="p${k}"></span></span></div>
       <div class="mm2"><span>最低 <b id="l${k}">—</b></span><span>最高 <b id="h${k}">—</b></span></div><canvas></canvas>${a==='USD'&&b==='VND'?'<div class="lgd" id="uvLg"></div>':''}`;
     box.appendChild(el);
     const cv=el.querySelector('canvas'); const o=mc[k]={cv,a,b,series:[],hover:-1};
@@ -767,7 +771,7 @@ function drawMini(o){
   $('#l'+k).textContent=fv(rawMn,b); $('#h'+k).textContent=fv(rawMx,b);
   const ch=(vs[vs.length-1]/vs[0]-1)*100, pe=$('#p'+k);
   pe.textContent=`${ch>=0?'▲+':'▼'}${ch.toFixed(2)}%`; pe.style.color= ch>=0?'var(--up)':'var(--down)';
-  const L=6, Rr=W-6, T=6, B=H-18, span=(mx-mn)||mx*0.001||1, lo=mn-span*0.08, hi=mx+span*0.08;
+  const L=6, Rr=W-6, T=14, B=H-26, span=(mx-mn)||mx*0.001||1, lo=mn-span*0.08, hi=mx+span*0.08;
   const X=i=>L+(Rr-L)*i/(vs.length-1), Y=v=>B-(B-T)*(v-lo)/(hi-lo);
   ctx.strokeStyle='#2a3a49'; ctx.lineWidth=1;
   for(let g=0;g<=2;g++){ const y=T+(B-T)*g/2; ctx.beginPath(); ctx.moveTo(L,y); ctx.lineTo(Rr,y); ctx.stroke(); }
@@ -785,7 +789,11 @@ function drawMini(o){
   // 最高/最低點
   const iMx=vs.indexOf(rawMx), iMn=vs.indexOf(rawMn); { const mx0=rawMx, mn0=rawMn;
   ctx.fillStyle='#f87171'; ctx.beginPath(); ctx.arc(X(iMx),Y(mx0),3,0,7); ctx.fill();
-  ctx.fillStyle='#4ade80'; ctx.beginPath(); ctx.arc(X(iMn),Y(mn0),3,0,7); ctx.fill(); }
+  ctx.fillStyle='#4ade80'; ctx.beginPath(); ctx.arc(X(iMn),Y(mn0),3,0,7); ctx.fill();
+  ctx.font='bold 12px system-ui';
+  const lab=(i,v,up,col)=>{ const t=fv(v,b), w=ctx.measureText(t).width; let x=X(i)-w/2; x=Math.max(L,Math.min(Rr-w,x));
+    let y=up?Y(v)-6:Y(v)+14; if(y<11) y=Y(v)+14; if(y>B+4) y=Y(v)-6; ctx.fillStyle=col; ctx.fillText(t,x,y); };
+  lab(iMx,mx0,true,'#fca5a5'); lab(iMn,mn0,false,'#86efac'); ctx.font='12px system-ui'; }
   if(hover>=0 && hover<vs.length){
     const x=X(hover), y=Y(vs[hover]);
     ctx.strokeStyle='#fff'; ctx.lineWidth=1; ctx.beginPath(); ctx.moveTo(x,T); ctx.lineTo(x,B); ctx.stroke();
