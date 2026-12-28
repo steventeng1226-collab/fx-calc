@@ -185,6 +185,25 @@ canvas.mc{width:100%;height:110px;display:block;touch-action:none}
 .bkt{font-size:12px;color:var(--sub);margin-bottom:2px}
 .bk{font-size:14px;line-height:1.6;font-variant-numeric:tabular-nums}
 /* v1.3.8 下拉更新 */
+#mRng{display:flex;gap:8px;margin:0 0 8px}
+#mRng button{flex:1;padding:7px 0;font-size:15px;border-radius:10px;border:1px solid var(--line);background:var(--row);color:#fff}
+#mRng button.on{background:var(--act);border-color:var(--act);font-weight:700}
+.scb{display:flex;gap:8px;padding:0 14px 10px}
+.scb .btn{padding:10px 0;font-size:16px}
+#scImg{display:none;max-height:22dvh;max-width:100%;margin:0 auto 8px;border-radius:8px}
+#scImg.big{max-height:none;width:100%}
+.sci{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
+.sci input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:#22a6c4}
+.sci .si{flex:1;min-width:0}
+.sci .sn{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sci .sn small{color:var(--sub);font-size:12px}
+.sci .sr{display:flex;gap:6px;margin-top:4px}
+.sci .sr input{flex:1;min-width:0;font-size:17px;padding:6px 8px;text-align:right}
+.sci .sr select{width:82px;flex:none;font-size:15px;padding:6px 4px}
+.sci .sc{font-size:13px;color:var(--sub);margin-top:3px;text-align:right}
+#scSum{padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line);display:none}
+#scSum .st{display:flex;justify-content:space-between;font-size:16px;padding:2px 0}
+#scSum .st b{font-variant-numeric:tabular-nums}
 #ptr{position:fixed;left:50%;top:0;transform:translate(-50%,-60px);background:var(--act);color:#fff;font-size:15px;font-weight:700;padding:8px 18px;border-radius:0 0 14px 14px;z-index:60;transition:transform .15s;pointer-events:none}
 #newVer{display:none;position:fixed;left:10px;right:10px;top:8px;background:#16a34a;color:#fff;font-size:16px;font-weight:700;text-align:center;padding:12px;border-radius:12px;z-index:61}
 /* v1.2.1 精簡版面 */
@@ -308,6 +327,7 @@ canvas{height:230px}
       <div class="gmeta">9999 素面戒指，VND/chỉ（1 chỉ＝3.75 克）。買進＝店家收購價，賣出＝你買的價。均價＝PNJ、DOJI、寶信明珠、Phú Quý、SJC 買賣中間價平均。</div>
     </div>
     <div class="pad" id="gMetal" style="display:none">
+      <div id="mRng"><button data-r="6mo">半年</button><button data-r="1y">1年</button><button data-r="3y">3年</button></div>
       <div class="gmeta" id="mUpd">—</div>
       <div class="mcard">
         <div class="mh"><b>金戒指均價 vs 國際金價</b><span class="gmeta">VND/chỉ</span></div>
@@ -316,13 +336,13 @@ canvas{height:230px}
         <canvas class="mc" id="cvCombo" style="height:190px"></canvas>
       </div>
       <div id="mCards"></div>
-      <div class="gmeta">資料：Yahoo 近半年日線（GC=F、SI=F、DX-Y.NYB、^TNX，延遲約 15 分）。期貨換算＝期貨價 × 當日美元/越南盾 ÷ 8.2945（1 盎司＝8.2945 chỉ）。金戒指均價從開始記錄那天起累積。</div>
+      <div class="gmeta">資料：Yahoo，半年／1年為日線、3年為週線（GC=F、SI=F、DX-Y.NYB、^TNX，延遲約 15 分）。期貨換算＝期貨價 × 當日美元/越南盾 ÷ 8.2945（1 盎司＝8.2945 chỉ）。金戒指均價從開始記錄那天起累積。</div>
     </div>
   </section>
 
   <!-- 計算機 -->
   <section class="view" id="v-calc">
-    <div class="seg"><button data-m="calc" class="on">計算機</button><button data-m="unit">單位換算</button><button class="iconbtn" id="kHist" title="歷史">🕘</button></div>
+    <div class="seg"><button data-m="calc" class="on">計算機</button><button data-m="unit">單位換算</button><button class="iconbtn" id="kScan" title="拍照換算">📷</button><button class="iconbtn" id="kHist" title="歷史">🕘</button></div>
     <div class="cbox" id="calcBox">
       <div class="disp"><div id="kExpr"></div><div id="kRes"></div></div>
       <div class="kp4" id="kPad">
@@ -389,6 +409,14 @@ canvas{height:230px}
   </section>
 </main>
 
+<div class="modal" id="scModal"><div class="sheet">
+  <h3>📷 拍照換算 <button class="iconbtn" id="scClose">✕</button></h3>
+  <div class="scb"><button class="btn" id="scCam">拍照</button><button class="btn sec" id="scPick">相簿</button><button class="btn sec" id="scPaste">貼上</button></div>
+  <input type="file" id="scF1" accept="image/*" capture="environment" hidden><input type="file" id="scF2" accept="image/*" hidden>
+  <div class="list"><img id="scImg" alt="原圖"><div id="scMsg" class="muted" style="font-size:14px"></div><div id="scList"></div></div>
+  <div id="scSum"></div>
+</div></div>
+
 <nav id="nav">
   <button data-v="conv" class="on"><span>⇆</span>換算</button>
   <button data-v="chart"><span>📈</span>圖表</button>
@@ -411,7 +439,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.5.4';
+const VERSION = 'v1.6.0';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -458,7 +486,7 @@ async function loadRates(manual){
       if(resp.items) try{ localStorage.setItem('fx_gold', JSON.stringify({fetched:Date.now(), items:resp.items, errors:resp.errors||[]})); }catch(e){}
       const j=resp.fx||{};
       if(!(j.rates && Object.keys(j.rates).length)){
-        if(R) R.liveErr = resp.error ? 'Apps Script 錯誤：'+resp.error : (!/^1\.(4\.7|5\.)/.test(resp.ver||'') ? `Apps Script 是 ${resp.ver||'舊版'}：請部署 v1.5.1` : '沒有匯率資料');
+        if(R) R.liveErr = resp.error ? 'Apps Script 錯誤：'+resp.error : (!/^1\.(4\.7|[5-9]\.)/.test(resp.ver||'') ? `Apps Script 是 ${resp.ver||'舊版'}：請部署 v1.6.0` : '沒有匯率資料');
       } else {
         if(!R) R={date:'',fetched:Date.now(),rates:{USD:1}};
         Object.assign(R.rates, j.rates); R.fetched=Date.now();
@@ -939,13 +967,34 @@ async function loadMetals(){
   }catch(e){ toast('貴金屬讀取失敗（Apps Script 需更新到 v1.3.0）'); }
   $('#gRefresh').disabled=false; renderMetals();
 }
+const MR={'6mo':'半年','1y':'1年','3y':'3年'};
+if(!MR[S.mrng]) S.mrng='6mo';
+let mBusy='';
+async function loadSpan(force){ // 1年／3年：按到才抓，存 12 小時
+  const r=S.mrng; if(r==='6mo'||mBusy===r) return;
+  const X=ld('fx_metals_'+r); if(!force&&X&&Date.now()-X.fetched<432e5) return;
+  mBusy=r; renderMetals();
+  try{ const j=await getJSON(gasUrl('action=metals&span='+r));
+    if(j.span!==r) toast('Apps Script 需部署 v1.6.0'); else if(!j.metals||!j.metals['GC=F']) throw 0;
+    else { j.fetched=Date.now(); delete j.ringHist; localStorage.setItem('fx_metals_'+r, JSON.stringify(j)); }
+  }catch(e){ toast(`${MR[r]}資料讀取失敗，請再試一次`); }
+  if(mBusy===r) mBusy=''; renderMetals();
+}
+$('#mRng').onclick=e=>{ const r=e.target.dataset.r; if(!r) return; S.mrng=r; save(); renderMetals(); loadSpan(); };
 const MSYM=[['GC=F','黃金 Gold','#fde047','$','/oz',2],['SI=F','白銀 Silver','#cbd5e1','$','/oz',2],['RATIO','金銀比','#f59e0b','','',1],['DX-Y.NYB','美元指數 DXY','#c084fc','','',2],['^TNX','美債10年殖利率','#60a5fa','','%',2]];
 function renderMetals(){
   const M=ld('fx_metals');
   if(!M){ $('#mUpd').textContent=S.gas?'按 ↻ 讀取':'請先在設定填 Apps Script 網址'; return; }
   const f=new Date(M.fetched).toLocaleString('zh-TW',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
   $('#mUpd').textContent=`更新 ${f}`+(M.errors&&M.errors.length?`　缺：${M.errors.join('、')}`:'　五項資料完整');
-  const ms=M.metals||{}, g=ms['GC=F'], si=ms['SI=F'], vn=ms['VND=X'];
+  const rg=S.mrng, X=rg==='6mo'?null:ld('fx_metals_'+rg), sh=rg==='6mo'||X?rg:'6mo';
+  [...$('#mRng').children].forEach(b=>b.classList.toggle('on',b.dataset.r===rg));
+  if(rg!=='6mo'&&!X) $('#mUpd').textContent = mBusy===rg?`讀取 ${MR[rg]}資料中…（先顯示半年）`:`沒有 ${MR[rg]}資料，先顯示半年`;
+  // 現價與每日漲跌一律用半年日線；1年／3年只換曲線，最後一點接現價
+  const ms={}; Object.entries(M.metals||{}).forEach(([k,d])=>{ const x=X&&X.metals&&X.metals[k], b=d.series||[], z=b[b.length-1];
+    ms[k]={...d, series: x&&x.series&&z ? [...x.series.slice(0,-1).filter(p=>p.d<z.d), z] : b}; });
+  const span=a=>{ if(a.length<2) return ''; const p=(a[a.length-1].v/a[0].v-1)*100; return `${MR[sh]} <span style="color:${p>=0?'var(--up)':'var(--down)'}">${p>=0?'+':''}${p.toFixed(1)}%</span>`; };
+  const g=ms['GC=F'], si=ms['SI=F'], vn=ms['VND=X'];
   // 比較圖：期貨換算 VND/chỉ
   const vmap={}; (vn&&vn.series||[]).forEach(x=>vmap[x.d]=x.c);
   const vdates=Object.keys(vmap).sort(); const curV = R&&R.rates.VND || (vn&&vn.price);
@@ -957,18 +1006,20 @@ function renderMetals(){
   const lf=fut.length?fut[fut.length-1].v:NaN, lr=ring.length?ring[ring.length-1].v:NaN;
   const chg=a=>{ if(a.length<2) return ''; const p=(a[a.length-1].v/a[a.length-2].v-1)*100, up=p>=0;
     return ` <span style="color:${up?'var(--up)':'var(--down)'}">${up?'▲ +':'▼ '}${p.toFixed(2)}%</span>`; };
-  $('#lgFut').innerHTML=isFinite(lf)?vnd(lf)+chg(fut):'—'; $('#lgRing').innerHTML=isFinite(lr)?vnd(lr)+chg(ring):'—';
+  const vb={}; ((M.metals['VND=X']||{}).series||[]).forEach(x=>vb[x.d]=x.c); const vbk=Object.keys(vb).sort(), vDay=d=>{ const k=vbk.filter(x=>x<=d).pop(); return k?vb[k]:curV; };
+  const dayFut=(()=>{ const b=(M.metals['GC=F']||{}).series||[], n=b.length; if(n<2) return ''; return chg([b[n-2],b[n-1]].map(x=>({v:x.c*vDay(x.d)}))); })();
+  $('#lgFut').innerHTML=isFinite(lf)?vnd(lf)+dayFut+`　<small>${span(fut)}</small>`:'—'; $('#lgRing').innerHTML=isFinite(lr)?vnd(lr)+chg(ring):'—';
   $('#lgPrem').textContent = isFinite(lf)&&isFinite(lr) ? `越南溢價 ${((lr/lf-1)*100).toFixed(1)}%（金戒指均價比國際金價貴多少）`+(ring.length<5?`　金戒指已記錄 ${ring.length} 天`:'') : '';
-  drawLines($('#cvCombo'),[{pts:fut,color:'#fde047',name:'期貨',mark:true},{pts:ring,color:'#f59e0b',name:'戒指',dots:ring.length<10,mark:ring.length>=5}],v=>vnd(v));
+  drawLines($('#cvCombo'),[{pts:fut,color:'#fde047',name:'期貨',mark:true},{pts:ring,color:'#f59e0b',name:'戒指',dots:ring.length<10,mark:ring.length>=5&&(sh==='6mo'||Date.parse(ring[ring.length-1].d)-Date.parse(ring[0].d)>(sh==='1y'?120:365)*864e5)}],v=>vnd(v));
   // 各項小卡
   const ratio = g&&si ? (()=>{ const sm={}; si.series.forEach(x=>sm[x.d]=x.c); const pts=g.series.filter(x=>sm[x.d]).map(x=>({d:x.d,c:x.c/sm[x.d]}));
-    const p=g.price/si.price, pv=pts.length>1?pts[pts.length-2].c:null; return {price:p,pct:pv?(p/pv-1)*100:null,series:pts}; })() : null;
+    const p=g.price/si.price, g0=M.metals['GC=F'].prev, s0=M.metals['SI=F'].prev, pv=g0&&s0?g0/s0:null; return {price:p,pct:pv?(p/pv-1)*100:null,series:pts}; })() : null;
   $('#mCards').innerHTML = MSYM.map(([k,nm])=>`<div class="mcard" id="mc_${k.replace(/\W/g,'')}"></div>`).join('');
   MSYM.forEach(([k,nm,col,pre,unit,dp])=>{
     const d = k==='RATIO'?ratio:ms[k], el=$('#mc_'+k.replace(/\W/g,''));
     if(!d||!d.series||!d.series.length){ el.innerHTML=`<div class="mh"><b>${nm}</b></div><div class="gmeta">缺資料</div>`; return; }
     const up=(d.pct||0)>=0, ff=v=>pre+Number(v).toLocaleString('en-US',{minimumFractionDigits:dp,maximumFractionDigits:dp});
-    el.innerHTML=`<div class="mh"><b style="color:${col}">${nm}</b><span class="gmeta">${k==='RATIO'?'黃金÷白銀':k}</span></div>
+    el.innerHTML=`<div class="mh"><b style="color:${col}">${nm}</b><span class="gmeta">${k==='RATIO'?'黃金÷白銀':k}　${span(d.series.map(x=>({v:x.c})))}</span></div>
       <div class="mp"><span class="pv">${ff(d.price)}<small style="font-size:12px;color:var(--sub)">${unit}</small></span>
       <span class="pc" style="color:${up?'var(--up)':'var(--down)'}">${d.pct==null?'':(up?'▲ +':'▼ ')+d.pct.toFixed(2)+'%'}</span></div>
       <canvas class="mc"></canvas>`;
@@ -979,7 +1030,7 @@ function renderMetals(){
 function drawLines(cv,lines,fy){
   cv._l=lines; cv._f=fy; paintLines(cv);
   if(!cv._h){ cv._h=1;
-    const at=e=>{ const r=cv.getBoundingClientRect(), D=cv._dates||[]; if(D.length<2) return; const fr=(e.clientX-r.left-6)/(r.width-12); cv._hv=Math.max(0,Math.min(D.length-1,Math.round(fr*(D.length-1)))); paintLines(cv); };
+    const at=e=>{ const r=cv.getBoundingClientRect(), D=cv._dates||[]; if(D.length<2) return; const fr=(e.clientX-r.left-6)/(r.width-12); const a0=Date.parse(D[0]), tt=a0+fr*(Date.parse(D[D.length-1])-a0); cv._hv=D.reduce((b,d,i)=>Math.abs(Date.parse(d)-tt)<Math.abs(Date.parse(D[b])-tt)?i:b,0); paintLines(cv); };
     cv.addEventListener('pointerdown',e=>{ cv.setPointerCapture(e.pointerId); at(e); });
     cv.addEventListener('pointermove',e=>{ if(e.buttons||e.pointerType==='touch') at(e); });
     cv.addEventListener('pointerup',()=>setTimeout(()=>{ cv._hv=null; paintLines(cv); },1500));
@@ -993,11 +1044,12 @@ function paintLines(cv){
   const all=lines.flatMap(l=>l.pts.map(p=>p.v)).filter(isFinite);
   if(D.length<2||!all.length){ c.fillStyle='#c9d6e2'; c.font='13px system-ui'; c.fillText('資料不足',8,20); return; }
   const mk=lines.some(l=>l.mark), mn=Math.min(...all), mx=Math.max(...all), sp=(mx-mn)||mx*0.01||1, lo=mn-sp*(mk?0.35:0.12), hi=mx+sp*(mk?0.3:0.15);
-  const L=6, Rr=W-6, T=14, B=H-18, idx={}; D.forEach((d,i)=>idx[d]=i);
-  const X=d=>L+(Rr-L)*idx[d]/(D.length-1), Y=v=>B-(B-T)*(v-lo)/(hi-lo);
+  const L=6, Rr=W-6, T=14, B=H-18;
+  const t0=Date.parse(D[0]), t1=Date.parse(D[D.length-1]), X=d=>L+(Rr-L)*(Date.parse(d)-t0)/(t1-t0), Y=v=>B-(B-T)*(v-lo)/(hi-lo), long=t1-t0>300*864e5;
   c.font='11px system-ui'; c.strokeStyle='#2a3a49'; c.lineWidth=1; c.fillStyle='#93a4b8';
   [lo+(hi-lo)*0.1,(lo+hi)/2,hi-(hi-lo)*0.1].forEach(v=>{ const y=Y(v); c.beginPath(); c.moveTo(L,y); c.lineTo(Rr,y); c.stroke(); if(!mk){ c.fillText(fy(v),L+1,y-3); } });
-  [0,Math.floor((D.length-1)/2),D.length-1].forEach((i,k)=>{ c.textAlign=k===0?'left':k===2?'right':'center'; c.fillText(D[i].slice(5).replace('-','/'),X(D[i]),H-4); });
+  const mid=D.reduce((b,d,i)=>Math.abs(Date.parse(d)-(t0+t1)/2)<Math.abs(Date.parse(D[b])-(t0+t1)/2)?i:b,0);
+  [0,mid,D.length-1].forEach((i,k)=>{ c.textAlign=k===0?'left':k===2?'right':'center'; c.fillText(long?D[i].slice(0,7).replace('-','/'):D[i].slice(5).replace('-','/'),X(D[i]),H-4); });
   c.textAlign='left';
   lines.forEach(l=>{ if(!l.pts.length) return;
     c.beginPath(); l.pts.forEach((p,i)=>i?c.lineTo(X(p.d),Y(p.v)):c.moveTo(X(p.d),Y(p.v))); c.strokeStyle=l.color; c.lineWidth=2; c.stroke();
@@ -1008,17 +1060,17 @@ function paintLines(cv){
       c.fillStyle='#fff'; c.beginPath(); c.arc(X(last.d),Y(last.v),3,0,7); c.fill(); }
   });
   if(cv._hv!=null){ const d=D[cv._hv], x=X(d); c.strokeStyle='#fff'; c.lineWidth=1; c.beginPath(); c.moveTo(x,T); c.lineTo(x,B); c.stroke();
-    const parts=lines.map(l=>{ const p=l.pts.find(q=>q.d===d); return p?(l.name?l.name+' ':'')+fy(p.v):null; }).filter(Boolean);
-    const s=d.slice(5)+'  '+parts.join('  '); c.font='bold 12px system-ui'; const w=c.measureText(s).width+12, bx=Math.min(Math.max(x-w/2,L),Rr-w);
+    const parts=lines.map(l=>{ const n=l.pts.length, p=n&&d<=l.pts[n-1].d?l.pts.filter(q=>q.d<=d).pop():null; return p?(l.name?l.name+' ':'')+fy(p.v):null; }).filter(Boolean);
+    const s=(long?d:d.slice(5))+'  '+parts.join('  '); c.font='bold 12px system-ui'; const w=c.measureText(s).width+12, bx=Math.min(Math.max(x-w/2,L),Rr-w);
     c.fillStyle='#000d'; c.fillRect(bx,0,w,20); c.fillStyle='#fff'; c.fillText(s,bx+6,14); }
 }
 let gMode='ring';
 document.querySelectorAll('#gSeg [data-g]').forEach(b=>b.onclick=()=>{
   gMode=b.dataset.g; document.querySelectorAll('#gSeg [data-g]').forEach(x=>x.classList.toggle('on',x===b));
   $('#gRing').style.display=gMode==='ring'?'block':'none'; $('#gMetal').style.display=gMode==='metal'?'block':'none';
-  if(gMode==='metal'){ renderMetals(); const M=ld('fx_metals'); if(!M||Date.now()-M.fetched>1800e3) loadMetals(); }
+  if(gMode==='metal'){ renderMetals(); const M=ld('fx_metals'); if(!M||Date.now()-M.fetched>1800e3) loadMetals(); loadSpan(); }
 });
-$('#gRefresh').onclick=()=>gMode==='ring'?loadGold():loadMetals();
+$('#gRefresh').onclick=()=>{ if(gMode==='ring') loadGold(); else { loadMetals(); loadSpan(true); } };
 function saveGas(){ const v=cleanGas($('#sGas').value)||DEFAULT_GAS; $('#sGas').value=v; S.gas=v; save(); toast('已儲存'); }
 $('#sGas').onchange=saveGas;
 $('#sGasSave').onclick=()=>{ saveGas(); $('#sGasMsg').textContent='已儲存：…'+S.gas.slice(-24); };
@@ -1126,6 +1178,75 @@ document.querySelectorAll('.seg [data-m]').forEach(b=>b.onclick=()=>{
   $('#calcBox').style.display=m==='calc'?'flex':'none'; $('#unitBox').style.display=m==='unit'?'flex':'none';
   $('#kHist').style.visibility=m==='calc'?'visible':'hidden';
   S.cmode=m; save(); if(m==='unit') renderUnit();
+});
+
+// ---------- 拍照換算 ----------
+let scItems=[], scId=0;
+const esc=t=>String(t||'').replace(/[&<>"']/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const scCodes=()=>[...new Set(['VND','TWD','USD',...S.list,...scItems.map(x=>x.currency)])].filter(c=>CUR[c]);
+const scTo=(x,c)=>x.currency===c?x.amount:x.amount*rate(x.currency,c);
+$('#kScan').onclick=()=>$('#scModal').classList.add('on');
+$('#scClose').onclick=()=>$('#scModal').classList.remove('on');
+$('#scModal').onclick=e=>{ if(e.target.id==='scModal') $('#scModal').classList.remove('on'); };
+$('#scCam').onclick=()=>$('#scF1').click(); $('#scPick').onclick=()=>$('#scF2').click();
+['#scF1','#scF2'].forEach(q=>$(q).onchange=e=>{ const f=e.target.files[0]; e.target.value=''; if(f) scan(f); });
+$('#scPaste').onclick=async()=>{
+  try{ for(const it of await navigator.clipboard.read()){ const t=it.types.find(x=>x.startsWith('image/')); if(t) return scan(await it.getType(t)); } toast('剪貼簿裡沒有圖片，請先複製截圖'); }
+  catch(e){ toast('無法讀取剪貼簿，請改用相簿'); }
+};
+addEventListener('paste',e=>{ if(!$('#v-calc').classList.contains('on')) return; const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/')); if(f){ e.preventDefault(); $('#scModal').classList.add('on'); scan(f); } });
+$('#scImg').onclick=()=>$('#scImg').classList.toggle('big');
+async function shrink(f){ // 縮到長邊 1600，省流量也比較快
+  const u=URL.createObjectURL(f);
+  try{ const im=new Image(); await new Promise((ok,no)=>{ im.onload=ok; im.onerror=no; im.src=u; });
+    const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement('canvas');
+    c.width=Math.max(1,Math.round(im.naturalWidth*k)); c.height=Math.max(1,Math.round(im.naturalHeight*k));
+    const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); return c.toDataURL('image/jpeg',.85);
+  } finally{ URL.revokeObjectURL(u); }
+}
+async function scan(f){
+  const id=++scId, msg=$('#scMsg'); scItems=[]; renderScan(); msg.textContent='辨識中…';
+  let d; try{ d=await shrink(f); }catch(e){ if(id===scId) msg.textContent='這張圖片打不開，請換一張'; return; }
+  if(id!==scId) return;
+  const im=$('#scImg'); im.src=d; im.style.display='block'; im.classList.remove('big');
+  try{
+    const res=await fetch(gasUrl(''),{method:'POST',body:JSON.stringify({act:'scan',mime:'image/jpeg',img:d.split(',')[1]})});
+    if(!res.ok) throw new Error('HTTP '+res.status);
+    let j; try{ j=await res.json(); }catch(e){ throw new Error('Apps Script 需部署 v1.6.0'); }
+    if(id!==scId) return;
+    if(!j.ok) throw new Error(j.error||'辨識失敗');
+    const hasT=j.items.some(x=>x.total);
+    scItems=j.items.map(x=>({...x,on:hasT?x.total:true})).sort((a,b)=>b.total-a.total);
+    msg.textContent = scItems.length ? '請對照原圖確認金額，讀錯可直接修改。點圖片可放大。' : '這張圖沒有讀到金額';
+  }catch(e){ if(id===scId) msg.textContent='辨識失敗：'+(e.message==='Failed to fetch'?'連線失敗（請確認已部署 v1.6.0）':e.message); }
+  if(id===scId) renderScan();
+}
+const scConv=x=>['TWD','USD','VND'].filter(c=>c!==x.currency).map(c=>`${c} ${fmt(scTo(x,c),c)}`).join('　');
+function renderScan(){
+  const cs=scCodes();
+  $('#scList').innerHTML=scItems.map((x,i)=>`<div class="sci" data-i="${i}"><input type="checkbox" ${x.on?'checked':''}>
+    <div class="si"><div class="sn">${x.total?'<b style="color:#fde68a">總計</b> ':''}${x.total&&/^總(計|額)$/.test(x.zh)?'':esc(x.zh||x.name)}${x.zh&&x.name&&x.zh!==x.name?` <small>${esc(x.name)}</small>`:''}</div>
+    <div class="sr"><input class="sa" type="number" inputmode="decimal" value="${x.amount}"><select>${(CUR[x.currency]?cs:[x.currency,...cs]).map(c=>`<option ${c===x.currency?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+    <div class="sc">${scConv(x)}</div></div></div>`).join('');
+  scSum();
+}
+function scSum(){
+  const on=scItems.filter(x=>x.on), el=$('#scSum'); el.style.display=scItems.length?'block':'none';
+  const dbl=on.some(x=>x.total)&&on.length>1;
+  el.innerHTML=`<div class="st"><span>已選 ${on.length} 筆合計</span>${dbl?'<span style="color:#fde68a;font-size:13px">⚠ 總計與品項重複加了</span>':''}</div>`
+    +['TWD','USD','VND'].map(c=>`<div class="st"><span>${c}</span><b>${fmt(on.reduce((a,x)=>a+scTo(x,c),0),c)}</b></div>`).join('')
+    +`<div class="fl" style="margin-top:6px">${['TWD','USD','VND'].map(c=>`<button class="btn sec" data-c="${c}" style="padding:9px 0;font-size:15px">${c} 帶入</button>`).join('')}</div>`;
+}
+$('#scList').addEventListener('input',e=>{
+  const r=e.target.closest('.sci'); if(!r) return; const x=scItems[+r.dataset.i];
+  if(e.target.type==='checkbox') x.on=e.target.checked; else if(e.target.tagName==='SELECT') x.currency=e.target.value; else x.amount=parseFloat(e.target.value)||0;
+  r.querySelector('.sc').textContent=scConv(x); scSum();
+});
+$('#scSum').addEventListener('click',e=>{ const c=e.target.dataset.c; if(!c) return;
+  const v=scItems.filter(x=>x.on).reduce((a,x)=>a+scTo(x,c),0); if(!isFinite(v)){ toast('沒有匯率，無法換算'); return; }
+  const n=String(NODEC.includes(c)?Math.round(v):Math.round(v*100)/100), old=S.calc||'';
+  S.calc=/[+−×÷(]$/.test(old)?old+(v<0?`(${n.replace('-','−')})`:n):n.replace('-','−'); kDone=false; save();
+  document.querySelector('.seg [data-m="calc"]').click(); renderCalc(); $('#scModal').classList.remove('on'); toast(`已帶入 ${c}`);
 });
 
 // ---------- unit converter ----------
