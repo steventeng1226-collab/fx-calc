@@ -192,6 +192,12 @@ canvas.mc{width:100%;height:110px;display:block;touch-action:none}
 .scb .btn{padding:10px 0;font-size:16px}
 #scImg{display:none;max-height:22dvh;max-width:100%;margin:0 auto 8px;border-radius:8px}
 #scImg.big{max-height:none;width:100%}
+.imr{display:flex;align-items:center;gap:6px;padding:7px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.imr input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:#22a6c4}
+.imr input:not([type=checkbox]){font-size:15px;padding:6px;min-width:0}
+.imr .d{flex:1.5}.imr .u{flex:1;text-align:right}.imr .r{flex:1;text-align:right}
+.imr small{width:100%;padding-left:32px;color:#fde68a;font-size:12px}
+.imr.dup{opacity:.5}
 .sci{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line)}
 .sci input[type=checkbox]{width:24px;height:24px;flex:none;accent-color:#22a6c4}
 .sci .si{flex:1;min-width:0}
@@ -312,6 +318,8 @@ canvas{height:230px}
         <div class="fl"><input id="lDate" type="date"><input id="lUsd" type="number" inputmode="decimal" placeholder="美金"></div>
         <div class="fl"><span class="lab">匯率</span><input id="lRate" type="number" inputmode="decimal" placeholder="1 USD = ? VND"></div>
         <button class="btn" id="lAdd">＋ 新增紀錄</button>
+        <div class="fl" style="margin-top:8px"><button class="btn sec" id="lImpApp" style="font-size:15px;padding:10px 0">從投資理財匯入</button><button class="btn sec" id="lImpBank" style="font-size:15px;padding:10px 0">銀行截圖匯入</button></div>
+        <input type="file" id="imF" accept="image/*" multiple hidden>
         <div id="lSum" style="margin-top:10px"></div>
         <div id="lList"></div>
       </div>
@@ -409,6 +417,12 @@ canvas{height:230px}
   </section>
 </main>
 
+<div class="modal" id="imModal"><div class="sheet">
+  <h3><span id="imTitle">匯入換匯紀錄</span> <button class="iconbtn" id="imClose">✕</button></h3>
+  <div class="list"><div id="imMsg" class="muted" style="font-size:14px;margin-bottom:6px"></div><div id="imList"></div></div>
+  <div style="padding:10px 14px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--line)"><button class="btn" id="imGo">匯入</button></div>
+</div></div>
+
 <div class="modal" id="scModal"><div class="sheet">
   <h3>📷 拍照換算 <button class="iconbtn" id="scClose">✕</button></h3>
   <div class="scb"><button class="btn" id="scCam">拍照</button><button class="btn sec" id="scPick">相簿</button><button class="btn sec" id="scPaste">貼上</button></div>
@@ -439,7 +453,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.6.0';
+const VERSION = 'v1.6.1';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -1196,13 +1210,19 @@ $('#scPaste').onclick=async()=>{
 };
 addEventListener('paste',e=>{ if(!$('#v-calc').classList.contains('on')) return; const f=[...(e.clipboardData?.files||[])].find(x=>x.type.startsWith('image/')); if(f){ e.preventDefault(); $('#scModal').classList.add('on'); scan(f); } });
 $('#scImg').onclick=()=>$('#scImg').classList.toggle('big');
-async function shrink(f){ // 縮到長邊 1600，省流量也比較快
+async function shrink(f,max=1600){ // 縮到長邊 1600，省流量也比較快
   const u=URL.createObjectURL(f);
   try{ const im=new Image(); await new Promise((ok,no)=>{ im.onload=ok; im.onerror=no; im.src=u; });
-    const k=Math.min(1,1600/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement('canvas');
+    const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)), c=document.createElement('canvas');
     c.width=Math.max(1,Math.round(im.naturalWidth*k)); c.height=Math.max(1,Math.round(im.naturalHeight*k));
     const x=c.getContext('2d'); x.fillStyle='#fff'; x.fillRect(0,0,c.width,c.height); x.drawImage(im,0,0,c.width,c.height); return c.toDataURL('image/jpeg',.85);
   } finally{ URL.revokeObjectURL(u); }
+}
+async function gemPost(d,kind){
+  let res; try{ res=await fetch(gasUrl(''),{method:'POST',body:JSON.stringify({act:'scan',kind,mime:'image/jpeg',img:d.split(',')[1]})}); }catch(e){ throw new Error('連線失敗（請確認 Apps Script 已部署新版本）'); }
+  if(!res.ok) throw new Error('HTTP '+res.status);
+  let j; try{ j=await res.json(); }catch(e){ throw new Error('Apps Script 需部署 v1.6.1'); }
+  if(!j.ok) throw new Error(j.error||'辨識失敗'); return j;
 }
 async function scan(f){
   const id=++scId, msg=$('#scMsg'); scItems=[]; renderScan(); msg.textContent='辨識中…';
@@ -1210,15 +1230,11 @@ async function scan(f){
   if(id!==scId) return;
   const im=$('#scImg'); im.src=d; im.style.display='block'; im.classList.remove('big');
   try{
-    const res=await fetch(gasUrl(''),{method:'POST',body:JSON.stringify({act:'scan',mime:'image/jpeg',img:d.split(',')[1]})});
-    if(!res.ok) throw new Error('HTTP '+res.status);
-    let j; try{ j=await res.json(); }catch(e){ throw new Error('Apps Script 需部署 v1.6.0'); }
-    if(id!==scId) return;
-    if(!j.ok) throw new Error(j.error||'辨識失敗');
+    const j=await gemPost(d); if(id!==scId) return;
     const hasT=j.items.some(x=>x.total);
     scItems=j.items.map(x=>({...x,on:hasT?x.total:true})).sort((a,b)=>b.total-a.total);
     msg.textContent = scItems.length ? '請對照原圖確認金額，讀錯可直接修改。點圖片可放大。' : '這張圖沒有讀到金額';
-  }catch(e){ if(id===scId) msg.textContent='辨識失敗：'+(e.message==='Failed to fetch'?'連線失敗（請確認已部署 v1.6.0）':e.message); }
+  }catch(e){ if(id===scId) msg.textContent='辨識失敗：'+e.message; }
   if(id===scId) renderScan();
 }
 const scConv=x=>['TWD','USD','VND'].filter(c=>c!==x.currency).map(c=>`${c} ${fmt(scTo(x,c),c)}`).join('　');
@@ -1248,6 +1264,82 @@ $('#scSum').addEventListener('click',e=>{ const c=e.target.dataset.c; if(!c) ret
   S.calc=/[+−×÷(]$/.test(old)?old+(v<0?`(${n.replace('-','−')})`:n):n.replace('-','−'); kDone=false; save();
   document.querySelector('.seg [data-m="calc"]').click(); renderCalc(); $('#scModal').classList.remove('on'); toast(`已帶入 ${c}`);
 });
+
+// ---------- 匯入換匯紀錄 ----------
+let imRows=[], imId=0;
+const toNum=v=>typeof v==='number'?v:(typeof v==='string'&&/^\s*[$]?[\d,]+(\.\d+)?\s*$/.test(v)?parseFloat(v.replace(/[$,\s]/g,'')):NaN);
+const okRate=v=>v>20000&&v<32000, okDate=d=>/^20\d\d-\d\d-\d\d$/.test(d)&&!isNaN(Date.parse(d));
+function toDay(v){ // → 越南日期 YYYY-MM-DD
+  if(typeof v==='number') return v>1.5e12&&v<2.2e12 ? ymd(new Date(v+7*3600e3)) : v>1.5e9&&v<2.2e9 ? ymd(new Date(v*1000+7*3600e3)) : '';
+  if(typeof v!=='string') return '';
+  if(/^20\d\d-\d\d-\d\dT.*(Z|[+-]\d\d:?\d\d)$/.test(v)){ const t=Date.parse(v); return isNaN(t)?'':ymd(new Date(t+7*3600e3)); }
+  const m=v.match(/^(20\d\d|\d\d)[-\/.](\d{1,2})[-\/.](\d{1,2})(?!\d)/); if(!m) return '';
+  const d=`${m[1].length===2?'20'+m[1]:m[1]}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`; return okDate(d)?d:'';
+}
+function asFx(o){ // 不依賴欄位名稱：日期＋美金＋匯率（或越盾）能對得起來才算
+  const E=Object.entries(o); let d='';
+  for(const [k,v] of E.sort((a,b)=>(/date|time|day|日/i.test(b[0])?1:0)-(/date|time|day|日/i.test(a[0])?1:0))){ d=toDay(v); if(d) break; }
+  if(!d) return null;
+  const N=E.map(([k,v])=>[k,toNum(v)]).filter(x=>x[1]>0);
+  const rs=N.filter(x=>okRate(x[1])), us=N.filter(x=>x[1]>=1&&x[1]<1e6);
+  for(const r of rs) for(const u of us) if(u!==r) for(const v of N) if(v!==r&&v!==u&&Math.abs(u[1]*r[1]/v[1]-1)<.001) return {d,usd:u[1],rate:r[1]};
+  const r=rs.find(x=>/rate|fx|匯率|price/i.test(x[0])), u=us.find(x=>x!==r&&/usd|美/i.test(x[0]))||us.find(x=>x!==r&&/amount|amt|金額/i.test(x[0]));
+  if(r&&u) return {d,usd:u[1],rate:r[1]};
+  const uu=N.find(x=>/usd|美/i.test(x[0])), vv=N.find(x=>/vnd|越/i.test(x[0]));
+  if(uu&&vv&&okRate(vv[1]/uu[1])) return {d,usd:uu[1],rate:Math.round(vv[1]/uu[1])};
+  return null;
+}
+function findFx(){ // 同網域其他 App 的資料，只讀不寫
+  const groups=[];
+  const walk=(v,path,dep)=>{
+    if(dep>7||v==null) return;
+    if(typeof v==='string'){ if(/^\s*[\[{]/.test(v)){ try{ walk(JSON.parse(v),path,dep+1); }catch(e){} } return; }
+    if(typeof v!=='object') return;
+    if(Array.isArray(v)||Object.values(v).filter(x=>x&&typeof x==='object').length>1){
+      const rows=Object.values(v).filter(x=>x&&typeof x==='object'&&!Array.isArray(x)).map(asFx).filter(Boolean);
+      if(rows.length) { groups.push({path,rows}); return; } }
+    Object.entries(v).forEach(([k,x])=>walk(x,path+'/'+k,dep+1));
+  };
+  for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(/^(fx_|h:)/.test(k)) continue; walk(localStorage.getItem(k),k,0); }
+  const sc=g=>(/fx|exch|convert|換匯|usd/i.test(g.path)?1000:0)+g.rows.length;
+  return groups.sort((a,b)=>sc(b)-sc(a));
+}
+function imFlag(){ const L=S.fxlog||[], seen=[];
+  imRows.forEach(x=>{ const same=(q)=>q.d===x.d&&Math.abs(q.usd-x.usd)<.005; const a=L.find(same)||seen.find(same);
+    x.dup=!!a&&Math.abs(a.rate-x.rate)<1; x.near=!!a&&!x.dup; x.bad=!okDate(x.d)||!(x.usd>0)||!okRate(x.rate); seen.push(x); }); }
+function imNote(x){ return x.bad?'⚠ 日期、美金或匯率不完整，請補上':x.dup?'已有這筆，略過':x.near?'⚠ 同一天同金額已有一筆，匯率不同，請確認':x.vnd&&Math.abs(x.usd*x.rate/x.vnd-1)>.002?`⚠ 金額 × 匯率與圖上越盾 ${fmt(x.vnd,'VND')} 不符，請確認`:''; }
+function imAdd(rows){ const n0=imRows.length; imRows.push(...rows); imFlag(); imRows.slice(n0).forEach(x=>x.on=!imNote(x)); imRows.sort((a,b)=>b.d.localeCompare(a.d)); renderImp(); }
+function renderImp(){
+  $('#imList').innerHTML=imRows.map((x,i)=>{ const n=imNote(x); return `<div class="imr${x.dup?' dup':''}" data-i="${i}"><input type="checkbox" ${x.on?'checked':''}><input class="d" type="date" value="${okDate(x.d)?x.d:''}"><input class="u" type="number" inputmode="decimal" value="${x.usd||''}" placeholder="美金"><input class="r" type="number" inputmode="decimal" value="${x.rate||''}" placeholder="匯率">${n?`<small>${n}</small>`:''}</div>`; }).join('');
+  imBtn();
+}
+function imBtn(){ const on=imRows.filter(x=>x.on&&!x.bad&&!x.dup), u=on.reduce((a,x)=>a+x.usd,0);
+  $('#imGo').textContent=on.length?`匯入 ${on.length} 筆（${fmt(u)} USD，平均 ${fmt(on.reduce((a,x)=>a+x.usd*x.rate,0)/u,'VND')}）`:'沒有可匯入的紀錄'; $('#imGo').disabled=!on.length; $('#imGo').style.opacity=on.length?1:.5; }
+$('#imList').addEventListener('change',e=>{ const r=e.target.closest('.imr'); if(!r) return; const x=imRows[+r.dataset.i], t=e.target;
+  if(t.type==='checkbox') x.on=t.checked; else { if(t.classList.contains('d')) x.d=t.value; else if(t.classList.contains('u')) x.usd=parseFloat(t.value)||0; else x.rate=parseFloat(t.value)||0; imFlag(); if(!x.bad&&!x.dup) x.on=true; renderImp(); return; }
+  imBtn(); });
+const imShow=(t,m)=>{ imRows=[]; imId++; $('#imTitle').textContent=t; $('#imMsg').textContent=m; $('#imModal').classList.add('on'); renderImp(); };
+$('#imClose').onclick=()=>{ imId++; $('#imModal').classList.remove('on'); };
+$('#imModal').onclick=e=>{ if(e.target.id==='imModal') $('#imClose').onclick(); };
+$('#lImpApp').onclick=()=>{
+  imShow('從投資理財匯入',''); const g=findFx()[0];
+  if(!g){ const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(!/^(fx_|h:)/.test(k)) ks.push(k); }
+    $('#imMsg').textContent='讀不到投資理財的換匯紀錄。請先用同一個瀏覽器打開投資理財的定存頁一次再試，或改用「銀行截圖匯入」（投資理財的紀錄畫面截圖也可以）。\n\n'+(ks.length?'找到的資料名稱：'+ks.slice(0,40).join('、'):'這個瀏覽器裡沒有其他 App 的資料。'); return; }
+  $('#imMsg').textContent=`讀到 ${g.rows.length} 筆（${g.path}）。確認無誤再匯入，投資理財的資料不會被更動。`; imAdd(g.rows);
+};
+$('#lImpBank').onclick=()=>$('#imF').click();
+$('#imF').onchange=async e=>{
+  const fs=[...e.target.files].slice(0,8); e.target.value=''; if(!fs.length) return;
+  imShow('截圖匯入',''); const id=imId, msg=$('#imMsg'), errs=[];
+  for(let i=0;i<fs.length;i++){ msg.textContent=`辨識中 ${i+1}/${fs.length}…`;
+    try{ const d=await shrink(fs[i],2200), j=await gemPost(d,'fxlog'); if(id!==imId) return;
+      if(j.kind!=='fxlog') throw new Error('Apps Script 需部署 v1.6.1');
+      imAdd(j.records.map(x=>({d:okDate(x.date)?x.date:'',usd:x.usd,rate:x.rate||(x.usd&&x.vnd?Math.round(x.vnd/x.usd):0),vnd:x.vnd})));
+    }catch(er){ if(id!==imId) return; errs.push(`第 ${i+1} 張：${er&&er.message||'圖片打不開'}`); } }
+  msg.textContent=(errs.length?errs.join('\n')+'\n':'')+(imRows.length?`讀到 ${imRows.length} 筆，請對照截圖確認，讀錯可直接修改。`:errs.length?'':'沒有讀到換匯紀錄');
+};
+$('#imGo').onclick=()=>{ const on=imRows.filter(x=>x.on&&!x.bad&&!x.dup); if(!on.length) return;
+  S.fxlog.push(...on.map(x=>({d:x.d,usd:x.usd,rate:x.rate}))); save(); $('#imClose').onclick(); renderDep(); renderConv(); if(chartLoaded) drawAllCharts(); toast(`已匯入 ${on.length} 筆 ✓`); };
 
 // ---------- unit converter ----------
 const UNITS={
