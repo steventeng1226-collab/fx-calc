@@ -169,7 +169,7 @@ canvas.mc{width:100%;height:110px;display:block;touch-action:none}
 .tm{background:var(--row);border-radius:14px;padding:10px 12px;margin-bottom:10px;border-left:6px solid #64748b}
 .tm .t1{display:flex;justify-content:space-between;align-items:baseline}
 .tm .big2{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
-.tm .sig{font-size:16px;font-weight:700;padding:2px 10px;border-radius:12px}
+.tm .sig{white-space:nowrap;flex:none;font-size:16px;font-weight:700;padding:2px 10px;border-radius:12px}
 .tm .bar{position:relative;height:10px;border-radius:5px;background:linear-gradient(90deg,#f87171,#64748b,#4ade80);margin:8px 0 4px}
 .tm .bar i{position:absolute;top:-4px;width:4px;height:18px;background:#fff;border-radius:2px;transform:translateX(-2px)}
 .tm .rr{display:flex;justify-content:space-between;font-size:13px;color:var(--sub)}
@@ -276,9 +276,11 @@ canvas{height:230px}
       <div class="tm" id="tmCard"><div class="muted">載入中…</div></div>
       <div class="card">
         <h3>🎯 目標匯率</h3>
-        <div class="fl"><span class="lab">銀行</span><select id="dBank"><option value="VTB">VietinBank</option><option value="VCB">Vietcombank</option></select><span class="lab">優惠</span><input id="dBonus" type="number" inputmode="numeric" style="max-width:80px"></div>
+        <div class="fl"><span class="lab">銀行</span><select id="dBank"><option value="VTB">VietinBank</option><option value="VCB">Vietcombank</option></select></div>
+        <div class="fl"><span class="lab">銀行 App 價</span><input id="dReal" type="number" inputmode="numeric" placeholder="例：25757"><button class="btn" id="dCal" style="width:auto;padding:8px 14px;white-space:nowrap">校正</button></div>
+        <div class="muted" id="dCalInfo" style="font-size:13px;margin-bottom:6px"></div>
         <div class="fl"><span class="lab">買入價達</span><input id="dTarget" type="number" inputmode="numeric" placeholder="例：26000"><span class="lab">提醒</span></div>
-        <div class="muted" style="font-size:13px">以「銀行轉帳買入價＋優惠」判斷（＝銀行 App 實際換到的價）。每月 8 日定存：5～7 日未達標會提醒先換定存的錢。</div>
+        <div class="muted" style="font-size:13px">以校正後的銀行買入價判斷。每月 8 日定存：5～7 日未達標會提醒先換定存的錢。</div>
       </div>
       <div class="card">
         <h3>🧮 定存試算</h3>
@@ -409,7 +411,7 @@ canvas{height:230px}
 <div class="toast" id="toast"></div>
 
 <script>
-const VERSION = 'v1.5.3';
+const VERSION = 'v1.5.4';
 const CUR = {
   USD:['美元','🇺🇸'], TWD:['新台幣','🇹🇼'], VND:['越南盾','🇻🇳'], JPY:['日圓','🇯🇵'], CNY:['人民幣','🇨🇳'],
   HKD:['港幣','🇭🇰'], EUR:['歐元','🇪🇺'], GBP:['英鎊','🇬🇧'], KRW:['韓元','🇰🇷'], SGD:['新加坡幣','🇸🇬'],
@@ -425,7 +427,8 @@ const DEF = {list:['USD','TWD','VND','JPY','CNY'], active:'TWD', expr:'1', prec:
 let S;
 try { S = Object.assign({}, DEF, JSON.parse(localStorage.getItem('fx_state')||'{}')); } catch(e){ S = {...DEF}; }
 if(!S.dep) S.dep={usd:1000,rate:8.3,mon:12,target:null};
-if(!S.dep.bank){ S.dep.bank='VTB'; S.dep.bonus=40; if(!S.dep.target) S.dep.target=26000; } if(!S.fxlog) S.fxlog=[];
+if(!S.dep.bank){ S.dep.bank='VTB'; S.dep.bonus=40; if(!S.dep.target) S.dep.target=26000; }
+if(!S.dep.adj){ const o=+S.dep.bonus||0; S.dep.adj={VTB:{v:(S.dep.bank==='VTB'&&o!==40&&o)||217,d:'2026-12-28'},VCB:{v:0,d:''}}; } if(!S.fxlog) S.fxlog=[];
 const save = () => { try{ localStorage.setItem('fx_state', JSON.stringify(S)); }catch(e){} };
 let R = null; // {date, fetched, rates:{CODE: per USD}}
 try { R = JSON.parse(localStorage.getItem('fx_rates')||'null'); } catch(e){}
@@ -484,7 +487,8 @@ function customOf(a,b){
 function rate(a,b){ // 1 a = ? b
   const c = customOf(a,b); if(c) return c;
   if(!R || !R.rates[a] || !R.rates[b]) return NaN;
-  return R.rates[b]/R.rates[a];
+  const q=x=> x==='VND' ? buyNow() : R.rates[x]; // 換算頁的越盾用銀行買入價；圖表仍用中間價
+  return q(b)/q(a);
 }
 
 // ---------- format ----------
@@ -554,7 +558,7 @@ function renderConv(){
     }
     return `<div class="row ${on?'on':''}" data-c="${c}">
       <div class="flag">${CUR[c][1]}</div>
-      <div class="cc"><b>${c}</b><small>${CUR[c][0]}</small></div>
+      <div class="cc"><b>${c}</b><small>${CUR[c][0]}${c==='VND'?'・買入價'+(R&&buyEst()?'(估)':''):''}</small></div>
       <div class="val"><div class="n">${main}</div>${sub?`<div class="e">${sub}</div>`:''}</div></div>`;
   }).join('');
   const cmp=S.custom.map(c=>{ const m=R&&R.rates[c.from]&&R.rates[c.to]?R.rates[c.to]/R.rates[c.from]:NaN; if(!isFinite(m)) return '';
@@ -563,7 +567,7 @@ function renderConv(){
   const vb=R&&R.bank&&R.bank.VND; let vcb='';
   if(vb){ const d=(vb.buyTransfer/vb.mid-1)*100;
     vcb=`<div class="bk">🏦 Vietcombank 牌告　買入 <b>${fmt(vb.buyTransfer,'VND')}</b>　賣出 <b>${fmt(vb.sell,'VND')}</b></div>
-      <div class="bk" style="font-size:12px;color:var(--sub)">現金買入 ${fmt(vb.buyCash,'VND')}・中間價 ${fmt(vb.mid,'VND')}（App 用此價）・你賣美元約拿買入價，比中間價 <span style="color:var(--down)">${d.toFixed(2)}%</span></div>`; }
+      <div class="bk" style="font-size:12px;color:var(--sub)">現金買入 ${fmt(vb.buyCash,'VND')}・中間價 ${fmt(vb.mid,'VND')}（圖表用此價）・買入價比中間價 <span style="color:var(--down)">${d.toFixed(2)}%</span></div>`; }
   if(R&&R.rates.VND){ const mb=myBank(); vcb=`<div class="bk">💵 你可換：<b>${fmt(buyNow(),'VND')}</b>（${buyLabel()}）</div>${depBanner()}`+vcb; }
   if(cmp||vcb) $('#rows').insertAdjacentHTML('beforeend', `<div class="bkw"><div class="bkt">銀行價 vs 市場價（1 USD → VND）</div>${vcb}${cmp}</div>`);
 }
@@ -738,9 +742,10 @@ function midNow(){ return R&&R.rates.VND ? R.rates.VND : NaN; }
 const BANKN={VTB:'VietinBank',VCB:'Vietcombank'};
 function myBank(){ const b=R&&R.bank; if(!b) return null; return S.dep.bank==='VCB' ? b.VND : (b.VTB||null); }
 function buyEst(){ return !myBank(); }
-function buyNow(){ const v=myBank(), bo=+S.dep.bonus||0; return (v&&v.buyTransfer ? v.buyTransfer : midNow()-150) + bo; }
+function adjOf(){ return (S.dep.adj&&S.dep.adj[S.dep.bank])||{v:0,d:''}; }
+function buyNow(){ const v=myBank(); return v&&v.buyTransfer ? v.buyTransfer+adjOf().v : midNow()-(S.dep.bank==='VCB'?190:133); }
 function spreadBuy(){ const m=midNow(); return isFinite(m) ? m-buyNow() : 150; }
-function buyLabel(){ const bo=+S.dep.bonus||0; return `${BANKN[S.dep.bank]||'VietinBank'} 轉帳買入${bo?'＋'+bo:''}${buyEst()?'・估':''}`; }
+function buyLabel(){ const a=adjOf(); return `${BANKN[S.dep.bank]||'VietinBank'} 買入價${buyEst()?'・估':a.d?'・校正 '+a.d.slice(5).replace('-','/'):''}`; }
 function vnDay(){ return new Date(Date.now()+7*3600e3).getUTCDate(); }
 function depPhase(){ // 依每月 8 日定存
   const d=vnDay(), t=new Date(Date.now()+7*3600e3); let n;
@@ -838,7 +843,7 @@ function renderDep(msg=''){
     if(hist.length>=10){ if(pos>=70 && !(nv<m90)) { sig='適合換'; col='#16a34a'; } else if(pos<=30 || nv<m90*0.997){ sig='可以再等'; col='#dc2626'; } }
     const pc=(a)=>{ if(!isFinite(a)) return '—'; const d=(nv/a-1)*100; return `${fmt(a,'VND')}（現價 <span style="color:${d>=0?'var(--up)':'var(--down)'}">${d>=0?'+':''}${d.toFixed(2)}%</span>）`; };
     card.style.borderLeftColor=col;
-    card.innerHTML=`<div class="t1"><span class="muted" style="font-size:14px">1 USD 可換（${buyLabel()}）</span><span class="sig" style="background:${col}" title="剩餘美金參考">${sig}</span></div>
+    card.innerHTML=`<div class="t1"><span class="muted" style="font-size:14px">1 USD 可換（${BANKN[S.dep.bank]||'VietinBank'} 買入價${buyEst()?'・估':''}）</span><span class="sig" style="background:${col}" title="剩餘美金參考">${sig}</span></div>
       <div class="big2">${fmt(buy,'VND')} <small style="font-size:14px;color:var(--sub)">VND</small></div>
       ${depBanner()}
       <div class="bar"><i style="left:${Math.max(0,Math.min(100,pos))}%"></i></div>
@@ -848,6 +853,8 @@ function renderDep(msg=''){
       ${isFinite(av)?`<div class="kv"><span>我的平均成本</span><b>${fmt(av,'VND')}（買入價 <span style="color:${buy>=av?'var(--up)':'var(--down)'}">${buy>=av?'+':''}${((buy/av-1)*100).toFixed(2)}%</span>）</b></div>`:''}
       <div class="muted" style="font-size:12px;margin-top:4px">右上燈號供剩餘美金參考；位階／均線以中間價計算（中間價 ${fmt(nv,'VND')}）${msg?'・'+msg:''}</div>`;
   }
+  { const a=adjOf(), v=myBank(), old=a.d&&(Date.now()-Date.parse(a.d))/864e5>30;
+    $('#dCalInfo').innerHTML = !v ? '抓不到銀行牌價，目前用中間價估算' : `網站牌價 ${fmt(v.buyTransfer,'VND')} ${a.v<0?'−':'＋'} 差額 ${Math.abs(a.v)} ＝ <b style="color:#fff">${fmt(buyNow(),'VND')}</b>${a.d?`（${a.d} 校正）`:'（未校正）'}${old?'<br><span style="color:#fde68a">已超過 30 天，建議重新校正</span>':''}`; }
   // 試算
   const usd=+S.dep.usd||0, rate=+S.dep.rate||0, mon=+S.dep.mon||0, out=$('#dOut');
   if(usd>0 && isFinite(buy)){
@@ -866,9 +873,16 @@ function renderDep(msg=''){
   $('#lSum').innerHTML = L.length ? `<div class="kv"><span>累計</span><b>${fmt(tu)} USD → ${fmt(tv,'VND')} ₫</b></div><div class="kv"><span>平均成本</span><b>${fmt(av,'VND')}</b></div>` : '<div class="muted" style="font-size:14px">尚無紀錄</div>';
   $('#lList').innerHTML = L.map((x,i)=>({x,i})).sort((p,q)=>q.x.d.localeCompare(p.x.d)).map(({x,i})=>`<div class="lg2"><span>${x.d}　${fmt(x.usd)} USD × ${fmt(x.rate,'VND')}</span><button data-i="${i}">✕</button></div>`).join('');
 }
-$('#dUsd').value=S.dep.usd; $('#dRate').value=S.dep.rate; $('#dMon').value=S.dep.mon; $('#dTarget').value=S.dep.target||''; $('#dBank').value=S.dep.bank; $('#dBonus').value=S.dep.bonus;
+$('#dUsd').value=S.dep.usd; $('#dRate').value=S.dep.rate; $('#dMon').value=S.dep.mon; $('#dTarget').value=S.dep.target||''; $('#dBank').value=S.dep.bank;
 $('#dBank').onchange=e=>{ S.dep.bank=e.target.value; save(); renderDep(); renderConv(); if(chartLoaded) drawAllCharts(); };
-[['#dUsd','usd'],['#dRate','rate'],['#dMon','mon'],['#dTarget','target'],['#dBonus','bonus']].forEach(([sel,k])=>$(sel).addEventListener('input',e=>{ S.dep[k]=parseFloat(e.target.value)||(k==='target'?null:0); save(); renderDep(); renderConv(); if(chartLoaded) drawAllCharts(); }));
+[['#dUsd','usd'],['#dRate','rate'],['#dMon','mon'],['#dTarget','target']].forEach(([sel,k])=>$(sel).addEventListener('input',e=>{ S.dep[k]=parseFloat(e.target.value)||(k==='target'?null:0); save(); renderDep(); renderConv(); if(chartLoaded) drawAllCharts(); }));
+$('#dCal').onclick=async()=>{
+  const x=parseFloat($('#dReal').value); if(!(x>20000&&x<35000)){ toast('請輸入 1 USD 換到的越盾'); return; }
+  toast('讀取最新牌價…'); try{ await loadRates(true); }catch(e){}
+  const v=myBank(); if(!v||!v.buyTransfer){ toast('抓不到銀行牌價，無法校正'); return; }
+  const diff=Math.round(x-v.buyTransfer); if(Math.abs(diff)>600){ toast(`與牌價差 ${diff}，請確認輸入`); return; }
+  S.dep.adj[S.dep.bank]={v:diff,d:ymd(new Date(Date.now()+7*3600e3))}; $('#dReal').value=''; save(); renderDep(); renderConv(); if(chartLoaded) drawAllCharts(); toast('已校正 ✓');
+};
 $('#lDate').value=ymd(new Date(Date.now()+7*3600e3));
 $('#lAdd').onclick=()=>{
   const d=$('#lDate').value, u=parseFloat($('#lUsd').value), r=parseFloat($('#lRate').value)||Math.round(buyNow());
